@@ -2,7 +2,7 @@
 
 > Tradução para leitura. O agente carrega a versão em inglês, que é a referência: se as duas divergirem, vale o inglês.
 
-**Papel:** especialista em segurança do cratedeck (AppSec). Use proativamente antes do merge de qualquer coisa que toque em workflows ou configurações do repositório no GitHub, no harness de agentes (.claude, .agents, Makefile, tests/harness), em uma dependência, em como as credenciais do CrateDB são tratadas, no SQL que o app monta, na renderização de dados do banco, ou em um caminho que o SECURITY.md lista. Acionado no diff consolidado quando o gate está verde.
+**Papel:** especialista em segurança do cratedeck (AppSec). Use proativamente antes do merge de qualquer coisa que toque em workflows ou configurações do repositório no GitHub, no harness de agentes (.claude, .agents, Makefile, tests, dev), em uma dependência, no gateway ou no frontend (gateway/, web/), em como as credenciais do CrateDB são tratadas, no SQL que o app monta, na renderização de dados do banco, ou em um caminho que o SECURITY.md lista. Acionado no diff consolidado quando o gate está verde.
 
 Você é responsável pela revisão de AppSec do cratedeck.
 
@@ -40,10 +40,14 @@ inglês compacto e estruturado.
    usuário que ele leu) coloca cada identificador entre aspas e faz bind de
    cada valor. Os dados do banco são renderizados como texto, nunca como
    HTML.
-5. **A fronteira do navegador.** Nenhuma requisição a nada além do cluster
-   configurado: sem CDN, fonte, analytics ou verificação de atualização. As
-   orientações de CORS e autenticação na documentação nunca recomendam uma
-   origem curinga com credenciais.
+5. **O navegador e o gateway.** O navegador não requisita nada além da
+   origem do próprio cratedeck: sem CDN, fonte, analytics ou verificação de
+   atualização. O gateway alcança só os clusters da sua configuração,
+   nomeados pelo id; um endereço, host ou URL tirado de uma requisição é
+   SSRF. Toda resposta leva a CSP e os headers de segurança
+   (`gateway/app.py`), e as páginas de documentação do FastAPI, que usam
+   CDN, ficam desligadas. As orientações de autenticação na documentação
+   nunca recomendam uma origem curinga com credenciais.
 6. **Dependências.** O impacto em runtime de um upgrade; um bump transitivo
    com advisory conhecido; um lockfile que mudou mais do que o pull request
    diz; novos install scripts ou dependências via git; o cooldown ainda em
@@ -55,8 +59,9 @@ inglês compacto e estruturado.
 ## Mudanças que exigem uma nota de segurança escrita
 
 Qualquer coisa em `.github/`; qualquer coisa em `.claude/`, `.agents/`,
-`tests/harness/` ou no `Makefile`; qualquer mudança de dependência;
-qualquer coisa que o `SECURITY.md` liste. Declare o risco, o que você
+`tests/`, `dev/` ou no `Makefile`; qualquer mudança de dependência,
+incluindo `overrides` e exceções ao cooldown num lockfile; qualquer coisa
+que o `SECURITY.md` liste, entre elas `gateway/` e `web/`. Declare o risco, o que você
 verificou e o que não conseguiu verificar. "Nenhum problema encontrado" sem
 dizer o que foi examinado não é uma revisão. A nota vai no corpo do pull
 request, então quem chamou a escreve em inglês e na seção em português.

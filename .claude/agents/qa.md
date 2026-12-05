@@ -25,10 +25,14 @@ Read `AGENTS.md` first, then the tests next to the change.
   enormous result, the refusal a guard is supposed to make.
 - For a bug fix, find the regression test. If it would have passed before
   the fix, it is not one.
-- No test reaches a live cluster or the internet. The app's tests answer
-  CrateDB's HTTP endpoint with fixtures at the network boundary; an
-  integration suite, when there is one, runs against a CrateDB container it
-  starts itself, and is marked so.
+- No test reaches a live cluster or the internet. The gateway's tests pass
+  fakes to `create_app()` and to the functions in `cratedb.py`, raising the
+  `crate` client's real exceptions; the frontend's stub `fetch` per path.
+  An integration suite, when there is one, runs against a CrateDB
+  container it starts itself, and is marked so.
+- A gateway endpoint: its success, and each error the `gateway` skill
+  lists (unknown cluster, unreachable, refused). A screen: each `Load<T>`
+  state, and a hostile value from CrateDB shown as text (`frontend`).
 - Test data is synthetic (`AGENTS.md`, "Public repository").
 - For the hooks: every command form the guard must deny, and the ones it
   must let through, are named cases in

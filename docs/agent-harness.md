@@ -13,8 +13,8 @@ tool reads what, and what the one hook does.
 | Where | What | Loaded |
 | --- | --- | --- |
 | `AGENTS.md` | the repository's rules, stated once | every session, every tool |
-| `.agents/skills/<name>/SKILL.md` | procedures: `git-workflow`, `issue-hygiene`, `release-management`, `quality-gate` | on demand, when the task matches the skill's description |
-| `.claude/agents/<name>.md` | sub-agents with a narrow job: `pm`, `qa`, `cybersec` | on demand, in tools that read this format |
+| `.agents/skills/<name>/SKILL.md` | procedures: `git-workflow`, `issue-hygiene`, `release-management`, `quality-gate`; for the stack: `gateway`, `frontend`, `cratedb` | on demand, when the task matches the skill's description |
+| `.claude/agents/<name>.md` | sub-agents with a narrow job: `pm`, `qa`, `cybersec`, `ux` | on demand, in tools that read this format |
 | `.claude/hooks/` | the push guard | before every shell command, in Claude Code |
 | `.claude/settings.json` | Claude Code's permissions (allow and deny) and the hook | every Claude Code session |
 

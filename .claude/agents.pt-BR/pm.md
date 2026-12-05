@@ -23,13 +23,14 @@ outro quadro, e você não inventa um.
    abordagem: ela limita quanto o trabalho projeta.
 2. **Branch** conforme o `git-workflow`: uma branch de tarefa a partir da
    `dev`, com merge local em `sprint/<topic>` quando várias vão juntas.
-3. **Implementação**, pela sessão orquestradora ou pelo agente de
-   desenvolvimento da stack, quando existir um. Dentro do escopo e da
-   abordagem da issue; qualquer coisa além disso é proposta, não feita.
+3. **Implementação**, pela sessão orquestradora, seguindo as skills
+   `gateway`, `frontend` e `cratedb`. Dentro do escopo e da abordagem da
+   issue; qualquer coisa além disso é proposta, não feita.
 4. **O gate uma vez**, na branch que vira o pull request: `make ci`
    (`quality-gate`).
 5. **`qa` e `cybersec` no diff consolidado**, depois que o gate estiver
-   verde. Revisar um diff que ainda falha desperdiça a revisão.
+   verde, e o **`ux`** quando ele muda uma tela em `web/`. Revisar um diff
+   que ainda falha desperdiça a revisão.
 6. **A entrega e a pergunta**, como o `git-workflow` descreve ("From task
    to pull request"). Só com a resposta do usuário: push, e o pull request
    para a `dev` com `--assignee "@me"`, o seu label, e uma palavra de

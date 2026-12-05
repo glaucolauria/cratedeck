@@ -116,8 +116,9 @@ These hold whatever the code (`SECURITY.md`, "Design rules for the app"):
 
 ```
 AGENTS.md              this file; AGENTS.pt-BR.md is the same for people
-.agents/skills/        git-workflow, issue-hygiene, release-management, quality-gate
-.claude/agents/        pm, qa, cybersec (agents.pt-BR/: the same for people)
+.agents/skills/        git-workflow, issue-hygiene, release-management, quality-gate,
+                       gateway, frontend, cratedb
+.claude/agents/        pm, qa, cybersec, ux (agents.pt-BR/: the same for people)
 .claude/hooks/         block_protected_push.py and its tokenizer, shell_words.py
 .claude/settings.json  permissions (allow/deny) and the push guard
 .claude/skills         a link to ../.agents/skills
@@ -204,9 +205,11 @@ What the gate and the settings do not do yet, so nobody assumes they do.
 
 - Branches, commits, pull requests: `git-workflow`. Issues and labels:
   `issue-hygiene`. Versions and releases: `release-management`. The gate:
-  `quality-gate`.
+  `quality-gate`. The gateway: `gateway`. The frontend: `frontend`. A
+  screen or question built from CrateDB's system tables: `cratedb`.
 - Agents: `pm` orchestrates; `qa` judges whether the tests would catch the
-  change being wrong; `cybersec` reviews against `SECURITY.md`.
+  change being wrong; `cybersec` reviews against `SECURITY.md`; `ux`
+  reviews a changed screen for accessibility and its states.
 - A change to `.github/`, `.claude/`, `.agents/`, the `Makefile`,
   `tests/`, `dev/` or a dependency needs a security note in the pull
   request and a `cybersec` review.
