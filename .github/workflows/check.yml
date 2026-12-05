@@ -134,7 +134,11 @@ jobs:
         with:
           fail-on-severity: moderate
           fail-on-scopes: runtime, development, unknown
-          allow-licenses: Apache-2.0, MIT, MIT-0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Zlib, CC0-1.0, CC-BY-4.0, Unlicense, BlueOak-1.0.0, Python-2.0, MPL-2.0
+          # Permissive licenses compatible with Apache-2.0. PSF-2.0 and
+          # Python-2.0.1 (defusedxml, typing-extensions) are the Python
+          # licence's other SPDX ids; BSD-2-Clause-Views (uri-js) is
+          # BSD-2-Clause plus a line that the views are the authors'.
+          allow-licenses: Apache-2.0, MIT, MIT-0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, ISC, 0BSD, Zlib, CC0-1.0, CC-BY-4.0, Unlicense, BlueOak-1.0.0, Python-2.0, Python-2.0.1, PSF-2.0, MPL-2.0
 
       - name: Every gate leg passed
         if: ${{ always() }}

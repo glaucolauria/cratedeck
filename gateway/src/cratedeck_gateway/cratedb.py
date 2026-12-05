@@ -22,7 +22,11 @@ class Unreachable(Exception):
 
 
 class Refused(Exception):
-    """The cluster answered with an error; the message is CrateDB's."""
+    """The cluster answered with an error; `message` is CrateDB's, safe to send."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
 
 
 class RedirectRefused(Exception):

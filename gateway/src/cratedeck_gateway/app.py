@@ -100,7 +100,9 @@ def create_app(
             log.warning("cluster %s unreachable: %s", cluster.id, unreachable)
             return error(502, "unreachable", "No node of the cluster answered.")
         except cratedb.Refused as refused:
-            return error(502, "refused", str(refused))
+            # CrateDB's own message, set by cratedb.py: never str() of an
+            # exception, which can carry a trace.
+            return error(502, "refused", refused.message)
         return ClusterInfoOut(
             id=cluster.id, label=cluster.label, name=found.name, versions=list(found.versions)
         )
