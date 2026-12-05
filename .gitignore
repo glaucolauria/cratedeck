@@ -4,6 +4,12 @@
 coverage/
 node_modules/
 dist/
+# The frontend's build, which the gateway serves (web/vite.config.ts).
+gateway/src/cratedeck_gateway/static/
+# Python tool caches and the gateway's virtualenv.
+.venv/
+.mypy_cache/
+.ruff_cache/
 dist-ssr/
 *.tsbuildinfo
 __pycache__/
