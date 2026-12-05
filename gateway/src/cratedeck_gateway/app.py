@@ -71,7 +71,14 @@ def create_app(
     async def security_headers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception:
+            # Starlette answers an unhandled error outside this middleware,
+            # without these headers: answer it here instead, and say nothing
+            # about it beyond the log.
+            log.exception("unhandled error on %s %s", request.method, request.url.path)
+            response = error(500, "internal", "The gateway failed; its log says why.")
         response.headers.update(SECURITY_HEADERS)
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"

@@ -161,7 +161,9 @@ Declarados para que ninguém presuma uma proteção que não existe.
 - **Alguns pins são invisíveis para a automação.** As ferramentas do gate e
   a data de resolução delas (`Makefile`) e a versão do uv (`check.yml`)
   mudam à mão; o Dependabot não as vê. Os pacotes de regras do semgrep são
-  baixados do registry a cada execução, sem fixação.
+  baixados do registry a cada execução, sem fixação. O pnpm é baixado pelo
+  `npm exec` na versão que o `Makefile` fixa, sem um lockfile para o
+  próprio pnpm, e o uv baixa o Python do gateway na hora de rodar.
 - **A verificação de nomes privados só roda onde a lista está.** A lista de
   nomes que nunca podem ser publicados fica fora do repositório, então o CI
   não consegue verificá-la: o `make ci` do mantenedor antes de um push é o

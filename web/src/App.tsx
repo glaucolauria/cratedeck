@@ -6,7 +6,9 @@ type Load<T> =
   { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };
 
 function messageOf(error: unknown): string {
-  return error instanceof ApiError ? error.message : "Something went wrong.";
+  return error instanceof ApiError
+    ? error.message
+    : "Unexpected error in cratedeck. Reload the page; if it happens again, report it.";
 }
 
 // Every value from the database is rendered as text, never as HTML
@@ -30,8 +32,12 @@ function ClusterRow({ cluster }: { cluster: Cluster }) {
       <th scope="row">{cluster.label}</th>
       {info.state === "loading" && <td colSpan={2}>Connecting…</td>}
       {info.state === "error" && (
-        <td colSpan={2} role="alert">
-          {info.message}
+        // The alert sits inside the cell, so the cell keeps its place in the
+        // table, and it names the cluster, so several alerts can be told apart.
+        <td colSpan={2}>
+          <span role="alert">
+            Could not connect to {cluster.label}: {info.message}
+          </span>
         </td>
       )}
       {info.state === "ready" && (
@@ -61,15 +67,21 @@ export function App() {
   return (
     <main>
       <h1>cratedeck</h1>
-      {clusters.state === "loading" && <p>Loading clusters…</p>}
+      {clusters.state === "loading" && <p role="status">Loading clusters…</p>}
       {clusters.state === "error" && <p role="alert">{clusters.message}</p>}
-      {clusters.state === "ready" && (
+      {clusters.state === "ready" && clusters.value.length === 0 && (
+        <p>
+          No clusters are configured. Add a [[clusters]] entry to the gateway&apos;s configuration
+          file.
+        </p>
+      )}
+      {clusters.state === "ready" && clusters.value.length > 0 && (
         <table>
           <caption>Configured clusters</caption>
           <thead>
             <tr>
               <th scope="col">Cluster</th>
-              <th scope="col">Name</th>
+              <th scope="col">Name in CrateDB</th>
               <th scope="col">CrateDB version</th>
             </tr>
           </thead>

@@ -156,7 +156,9 @@ Stated so nobody assumes a protection that is not there.
 - **Some pins are invisible to automation.** The gate's tools and their
   resolution date (`Makefile`) and uv's version (`check.yml`) move by
   hand; Dependabot does not see them. semgrep's rule packs are fetched
-  from its registry on every run, unpinned.
+  from its registry on every run, unpinned. pnpm is fetched by `npm exec`
+  at the version the `Makefile` pins, without a lockfile for pnpm itself,
+  and uv downloads the gateway's Python at run time.
 - **The private-name check runs only where the list is.** The list of
   names that must never be published stays off the repository, so CI
   cannot check it: the maintainer's `make ci` before a push is the
