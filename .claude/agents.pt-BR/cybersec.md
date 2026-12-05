@@ -34,7 +34,7 @@ inglês compacto e estruturado.
 3. **Credenciais.** Nenhuma credencial em código, testes, fixtures,
    documentação ou saída. No app: credenciais do CrateDB nunca em log,
    nunca em uma URL, nunca gravadas em um armazenamento que o usuário não
-   escolheu, nunca enviadas a nada além do cluster configurado.
+   escolheu, nunca enviadas a nada além dos clusters configurados.
 4. **Injeção.** O app envia o SQL que o usuário escreve, por design; o SQL
    que o próprio app monta (a partir de nomes de tabela, schema, coluna ou
    usuário que ele leu) coloca cada identificador entre aspas e faz bind de

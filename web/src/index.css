@@ -1,0 +1,30 @@
+/* System fonts only: nothing is loaded from another origin (SECURITY.md). */
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 60rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+caption {
+  text-align: start;
+  font-weight: 600;
+  padding-block-end: 0.5rem;
+}
+
+th,
+td {
+  text-align: start;
+  padding: 0.5rem;
+  border-block-end: 1px solid color-mix(in srgb, currentcolor 20%, transparent);
+}

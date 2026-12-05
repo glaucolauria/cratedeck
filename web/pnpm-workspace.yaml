@@ -1,0 +1,11 @@
+# pnpm's settings for the frontend.
+#
+# AGENTS.md, rule 5: a release younger than seven days (10080 minutes) is
+# not installed. A security fix Dependabot opens before then needs a
+# one-off entry in minimumReleaseAgeExclude, removed once it has aged.
+minimumReleaseAge: 10080
+
+# No dependency runs an install script unless it is listed here, and one
+# that asks to fails the install instead of being skipped in silence.
+onlyBuiltDependencies: []
+strictDepBuilds: true

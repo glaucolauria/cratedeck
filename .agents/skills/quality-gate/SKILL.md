@@ -13,24 +13,30 @@ they disagree, they win, and this file is fixed.
 
 | Target | Runs | Notes |
 | --- | --- | --- |
-| `test` | pytest over `tests/` | the push guard's tests and the repository's structure checks (`tests/harness`); the development cluster's compose file and seed (`tests/dev`) |
-| `security` | semgrep, `--error` | `p/python`, `p/secrets`, `p/security-audit`, `p/cwe-top-25`, `p/owasp-top-ten`, `p/ci` over `.github .claude .agents dev tests` |
+| `install` | `uv sync --locked` (gateway), `pnpm install --frozen-lockfile` (web) | exactly the lockfiles; an outdated lockfile fails here |
+| `fmt` | `ruff format`, `ruff check --fix`, Prettier `--write` | `check` only: rewrites files |
+| `fmt-check` | `ruff format --check`, Prettier `--check` | `ci`'s side of `fmt` |
+| `lint` | `ruff check` (gateway), ESLint `--max-warnings 0` (web) | ESLint bans `dangerouslySetInnerHTML`, `innerHTML` and `insertAdjacentHTML` (SECURITY.md, rule 2) |
+| `types` | `mypy --strict` (gateway), `tsc --noEmit` (web) | |
+| `test` | pytest over `tests/`; the gateway's pytest; Vitest | `tests/harness`: the push guard and the repository's structure; `tests/dev`: the development cluster; `gateway/tests`, `web/src/*.test.tsx`: the app, against fakes at the network boundary |
+| `build` | `vite build` into `gateway/src/cratedeck_gateway/static` | ignored by git; served by the gateway |
+| `security` | semgrep, `--error` | `p/python`, `p/typescript`, `p/javascript`, `p/react`, `p/secrets`, `p/security-audit`, `p/cwe-top-25`, `p/owasp-top-ten`, `p/ci` over `.github .claude .agents dev gateway web tests` |
+| `audit` | `pip-audit` (gateway), `pnpm audit --audit-level moderate` (web) | known vulnerabilities in what the lockfiles install |
 | `workflows` | zizmor | the workflows and `dependabot.yml`; online audits when `GH_TOKEN` is set |
-| `check` | all of the above | a developer's terminal; may rewrite files once formatters exist |
-| `ci` | the same, verifying only | what `check.yml` runs |
+| `check` | `install fmt lint types test build security audit workflows` | a developer's terminal |
+| `ci` | the same with `fmt-check`, verifying only | what `check.yml` runs, one step per target |
 | `clean` | removes `.cache/` | |
 
-Every tool runs through `uvx` at the exact version in the `Makefile`
-variables, so the only requirement is `uv`. `UV_EXCLUDE_NEWER`, exported by
-the `Makefile`, resolves the tools' own dependencies as of a fixed date:
-moving a pin means moving that date too, to at least 7 days before the
-day, in a `dependencies` pull request. Caches and reports go under
+Two kinds of tools. The repository's own (pytest over `tests/`, semgrep,
+zizmor) run through `uvx` at the exact versions in the `Makefile`
+variables; `UV_EXCLUDE_NEWER`, passed to `uvx` only, resolves their own
+dependencies as of a fixed date: moving a pin means moving that date too,
+to at least 7 days before the day, in a `dependencies` pull request. The
+app's tools come from its lockfiles (`gateway/uv.lock`,
+`web/pnpm-lock.yaml`), which hold their own 7-day cut and which Dependabot
+moves. A developer needs `uv` and Node at `web/.node-version`; pnpm runs
+at `PNPM_VERSION` through `npm exec`. Caches and reports go under
 `.cache/`.
-
-**The app's targets** (`install`, `fmt`, `lint`, `types`, the app's tests,
-`build`) arrive with the stack, in the same pull request that adds the
-app's code, together with their steps in `check.yml` and their packs in
-`SEMGREP`.
 
 ## In CI
 
@@ -39,7 +45,7 @@ app's code, together with their steps in `check.yml` and their packs in
 - `gate`, a matrix over `ubuntu-24.04` (amd64) and `ubuntu-24.04-arm`
   (arm64): one step per target of `make ci`, each running even after an
   earlier one failed, so one run reports every failure. The app's build
-  joins this matrix.
+  runs in this matrix.
 - `check`, after every leg: the dependency review (new dependencies with a
   moderate-or-worse advisory, or a license that does not fit Apache-2.0),
   then it fails unless every leg passed. `check` is the required status on
@@ -57,7 +63,9 @@ jobs only (`gh run rerun <id> --failed`).
 ## When to run what
 
 ```bash
-make test        # while changing the hooks or the repository's structure
+make test        # while changing the hooks, the repository's structure or the app
+make lint types  # while changing the app
+make run         # to see the app against `make cluster`
 make workflows   # after touching .github/workflows or dependabot.yml
 make ci          # once, on the branch that becomes the pull request
 ```

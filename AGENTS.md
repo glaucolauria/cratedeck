@@ -10,8 +10,8 @@ The repository is public and open to contributions. Everything in it, and
 everything said in its issues and pull requests, is read by strangers:
 "Public repository", below, is a hard constraint.
 
-**Shape:** web application. **Stack:** not chosen yet (below).
-**Stage model:** two stages, `dev` → `main`. **Status:** pre-alpha, no app code yet.
+**Shape:** web application. **Stack:** a React frontend behind a Python gateway (below).
+**Stage model:** two stages, `dev` → `main`. **Status:** pre-alpha.
 
 ## Before every task
 
@@ -92,13 +92,22 @@ nothing; a promotion that bumps the version releases it
 
 ## Stack
 
-Not chosen. The first pull request with app code records it here, with
-the reason for each choice, and adds its targets to the `Makefile` and its
-ecosystem to `.github/dependabot.yml`. Whatever it is, these already hold
-(`SECURITY.md`, "Design rules for the app"):
+Chosen in #5 (2026-12-05), where the options were compared. Changing a
+layer is an issue of its own.
 
-- The browser talks only to the CrateDB cluster the user configured: no
-  telemetry, no CDN, no web font or script from anywhere else.
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Architecture | the app plus a small gateway; the browser talks only to the gateway, the gateway only to the clusters in its configuration | a page on another origin cannot call CrateDB unless every node runs with CORS on and is restarted; the gateway leaves the cluster untouched, and holds the security headers |
+| Gateway | Python 3.15, FastAPI, the official `crate` client (`gateway/`) | the maintainers work in Python; the client converts CrateDB's types and raises its errors |
+| Frontend | React 19, Vite, TypeScript (`web/`) | the largest pool of contributors and components |
+| Packages | `uv` (`gateway/uv.lock`, `exclude-newer = "7 days"`), pnpm (`web/pnpm-lock.yaml`, `minimumReleaseAge: 10080`) | lockfiles, and the 7-day cut (rule 5) held by the package manager itself |
+| Checks | `ruff`, `mypy --strict`, `pytest`, `pip-audit`; ESLint, Prettier, `tsc`, Vitest, `pnpm audit` | each runs in `make ci` (`quality-gate`) |
+
+These hold whatever the code (`SECURITY.md`, "Design rules for the app"):
+
+- The browser talks only to cratedeck's own origin, and cratedeck only to
+  the clusters configured on the server: no telemetry, no CDN, no web
+  font or script from anywhere else.
 - Every value from the database is rendered as text, never as HTML.
 - Credentials are never written to storage the user did not choose, never
   logged, never put in a URL.
@@ -115,7 +124,9 @@ AGENTS.md              this file; AGENTS.pt-BR.md is the same for people
 .github/               workflows/, rulesets/ (as applied), issue forms, PR template,
                        CODEOWNERS, dependabot.yml, release.yml
 dev/                   compose.yaml and seed.py: the development cluster
-docs/                  repository-settings, agent-harness, dev-cluster (each with .pt-BR.md)
+gateway/               the Python gateway (FastAPI), its tests and uv.lock
+web/                   the React frontend (Vite), its tests and pnpm-lock.yaml
+docs/                  repository-settings, agent-harness, dev-cluster, app (each with .pt-BR.md)
 tests/harness/         the hook's tests and the repository's structure checks
 tests/dev/             the development cluster's checks
 ```
@@ -174,8 +185,14 @@ an issue of its own, opened by a maintainer.
 
 What the gate and the settings do not do yet, so nobody assumes they do.
 
-- No app code, so no formatting, linting, type checking or app tests: they
-  arrive with the stack.
+- No end-to-end test runs the app against a cluster yet: the gateway's and
+  the frontend's tests answer at the network boundary with fakes. One
+  arrives with the first feature, against `make cluster`.
+- No container image of the app yet; it runs with `make run`.
+- `create_release.yml` reads the version from a `package.json` or
+  `pyproject.toml` at the root, and the app's live in `web/` and
+  `gateway/` (both `0.0.0`): nothing releases until the first release
+  decides where the app's version lives.
 - CodeQL (default setup) analyses the default branch, `dev`: the workflows
   and the Python hooks. It picks up the app's language once that lands on
   `dev`; confirm it in the Security tab after the first app merge.
@@ -204,7 +221,7 @@ make ci       # verifying only; what .github/workflows/check.yml runs
 ## CI/CD
 
 - `check.yml`: the gate on pull requests to `dev` and `main`. `gate` runs
-  `make ci` on amd64 and arm64 (and the app's build, once it exists);
+  `make ci` on amd64 and arm64, the app's build included;
   `check` adds the dependency review and passes only when every leg did.
   Required.
 - `pr-title.yml`: the title is a Conventional Commits title. Required.

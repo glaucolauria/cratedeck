@@ -33,7 +33,7 @@ structured English.
 3. **Credentials.** No credential in code, tests, fixtures, docs or
    output. In the app: CrateDB credentials never logged, never in a URL,
    never written to storage the user did not choose, never sent anywhere
-   but the configured cluster.
+   but the configured clusters.
 4. **Injection.** The app sends SQL the user writes, by design; SQL the app
    builds itself (from table, schema, column or user names it read) quotes
    every identifier and binds every value. Data from the database is

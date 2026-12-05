@@ -52,21 +52,22 @@ do merge:
   Eles executam na máquina de um mantenedor quando uma branch é baixada e
   trabalhada.
 - Uma dependência adicionada, removida ou atualizada.
-- No app, quando ele existir: como as credenciais do CrateDB são informadas,
-  mantidas, enviadas e esquecidas; o SQL que o próprio app monta; como os
-  dados do banco são renderizados; qualquer requisição de rede; como o app é
-  servido e configurado (headers, orientações de CORS, a imagem de
-  contêiner).
+- No app (`gateway/`, `web/`): como as credenciais do CrateDB são
+  informadas, mantidas, enviadas e esquecidas; o SQL que o próprio app
+  monta; como os dados do banco são renderizados; qualquer requisição de
+  rede; quais clusters o gateway pode alcançar; como o app é servido e
+  configurado (headers, a imagem de contêiner).
 
 ## Regras de design do app
 
 Valem desde a primeira linha de código do app, e uma mudança que quebra uma
 delas é uma vulnerabilidade, não uma funcionalidade:
 
-1. **Só o cluster configurado.** O navegador fala com o cluster CrateDB que
-   o usuário configurou e com nada mais: sem telemetria, sem CDN, sem web
+1. **Só os clusters configurados.** O navegador fala com a origem do
+   próprio cratedeck e com nada mais: sem telemetria, sem CDN, sem web
    font, sem verificação de atualização. Tudo de que o app precisa está no
-   build dele.
+   build dele. O gateway fala só com os clusters da sua configuração; o
+   navegador nomeia um cluster pelo id, nunca por um endereço.
 2. **Dado é texto.** Todo valor vindo do banco (linhas, nomes, mensagens,
    texto de erro) é renderizado como texto, nunca como HTML.
 3. **Identificadores entre aspas, valores com bind.** O SQL do próprio
@@ -75,7 +76,7 @@ delas é uma vulnerabilidade, não uma funcionalidade:
    identificador entre aspas e passa cada valor como parâmetro.
 4. **Credenciais ficam onde estão.** Nunca em log, nunca em uma URL, nunca
    gravadas em um armazenamento que o usuário não escolheu, nunca enviadas a
-   nada além do cluster configurado.
+   nada além dos clusters configurados.
 5. **Menor privilégio na documentação.** As orientações de configuração
    nunca recomendam uma origem CORS curinga junto com credenciais, nem um
    superusuário onde um usuário mais restrito serviria.
