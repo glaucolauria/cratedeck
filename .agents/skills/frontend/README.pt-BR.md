@@ -30,6 +30,8 @@ gateway (skill `gateway`), nunca com o CrateDB.
 - Toda falha vira um `ApiError` cuja `message` pode ser mostrada: a
   `message` do próprio gateway, ou uma frase que o `api.ts` escreve. Um
   componente mostra `error.message` e nada de uma exceção crua.
+- A função de cada endpoint passa um type guard ao `get()`: uma resposta
+  com formato errado é um `ApiError`, não um crash que apaga a página.
 
 ## Renderizando dados
 
@@ -37,19 +39,22 @@ Todo valor do CrateDB é renderizado como texto (`SECURITY.md`, regra 2):
 só texto e atributos JSX.
 
 - Proibidos, e o ESLint falha neles: `dangerouslySetInnerHTML`, atribuir
-  `innerHTML` ou `outerHTML`, `insertAdjacentHTML`, `eval`. O `p/react` do
+  `innerHTML` ou `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`,
+  URLs `javascript:`. O `p/react` do
   semgrep confere o mesmo.
 - Um valor do banco nunca vira `href`, `src`, `action` ou `style` sem uma
   lista do que é permitido: uma URL `javascript:` é texto que executa.
 - A CSP só permite esta origem: nenhuma tag `<script>` ou `<style>`
-  inline, nenhuma fonte, imagem ou script de outro lugar. Uma biblioteca
-  que precise disso não serve.
+  inline, nenhum atributo `style={...}` (o `style-src 'self'` o bloqueia:
+  use uma classe), nenhuma fonte, imagem ou script de outro lugar. Uma
+  biblioteca que precise disso não serve.
 
 ## Estado
 
 - Um carregamento é um `Load<T>`: `{ state: "loading" }`, `{ state:
   "error", message }` ou `{ state: "ready", value }`. Toda tela mostra os
-  três.
+  três, mais o caso vazio em palavras: carregando é um `role="status"`, um
+  erro é um `role="alert"` que nomeia o que falhou.
 - O `useEffect` carrega, com uma flag `current` posta em `false` na
   limpeza, para que uma resposta atrasada nunca atualize um componente
   desmontado.
@@ -62,7 +67,8 @@ só texto e atributos JSX.
 ## Acessibilidade
 
 HTML semântico primeiro: tabelas com `<caption>` e `scope`, títulos em
-ordem, rótulo em todo campo, `role="alert"` para um erro. O agente `ux`
+ordem, rótulo em todo campo, `role="alert"` para um erro (dentro de uma
+célula de tabela, nunca nela: a célula mantém o seu papel). O agente `ux`
 revisa toda mudança numa tela.
 
 ## Dependências
@@ -82,8 +88,10 @@ segurança e de uma revisão do `cybersec`.
   como o `gateway()` do `App.test.tsx` faz. Nenhum teste chega ao gateway.
 - Busque por papel e texto visível, como uma pessoa encontra as coisas,
   não por classe ou test id.
-- Cada estado tem um teste: carregando vira pronto; o erro do gateway; o
-  gateway sem responder; uma resposta que não é JSON.
+- Cada estado tem um teste: carregando vira pronto (segure a resposta com
+  uma promise que o teste resolve); vazio; o erro do gateway; o gateway
+  sem responder; uma resposta que não é JSON; uma resposta com formato
+  errado.
 - Uma tela que mostra dados do CrateDB tem um teste de que um valor hostil
   (`<img src=x onerror=...>`) aparece como texto e não cria elemento.
 

@@ -29,6 +29,8 @@ gateway's `/api` only (`gateway` skill), never to CrateDB.
 - Every failure becomes an `ApiError` whose `message` is safe to show: the
   gateway's own `message`, or a sentence `api.ts` writes. A component
   shows `error.message` and nothing from a raw exception.
+- Every endpoint's function passes a type guard to `get()`: an answer of
+  the wrong shape is an `ApiError`, not a crash that blanks the page.
 
 ## Rendering data
 
@@ -36,18 +38,22 @@ Every value from CrateDB is rendered as text (`SECURITY.md`, rule 2): JSX
 text and attributes only.
 
 - Banned, and ESLint fails on them: `dangerouslySetInnerHTML`, assigning
-  `innerHTML` or `outerHTML`, `insertAdjacentHTML`, `eval`. semgrep's
+  `innerHTML` or `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`,
+  `javascript:` URLs. semgrep's
   `p/react` checks the same.
 - A value from the database never becomes an `href`, `src`, `action` or
   `style` without an allowlist: a `javascript:` URL is text that runs.
 - The CSP allows this origin only: no inline `<script>` or `<style>` tag,
+  no `style={...}` attribute (`style-src 'self'` blocks it: use a class),
   no font, image or script from elsewhere. A library that needs one does
   not fit.
 
 ## State
 
 - A load is a `Load<T>`: `{ state: "loading" }`, `{ state: "error",
-  message }` or `{ state: "ready", value }`. Every screen shows all three.
+  message }` or `{ state: "ready", value }`. Every screen shows all three,
+  plus the empty case in words: loading is a `role="status"`, an error a
+  `role="alert"` that names what failed.
 - `useEffect` loads, with a `current` flag set to `false` in its cleanup,
   so that a late answer never updates an unmounted component.
 - A failure in one part does not blank the screen: one unreachable cluster
@@ -58,7 +64,8 @@ text and attributes only.
 ## Accessibility
 
 Semantic HTML first: tables with `<caption>` and `scope`, headings in
-order, labels on every input, `role="alert"` for an error. The `ux` agent
+order, labels on every input, `role="alert"` for an error (inside a
+table cell, never on it: the cell keeps its role). The `ux` agent
 reviews every change to a screen.
 
 ## Dependencies
@@ -77,8 +84,9 @@ go. A new dependency needs a security note and a `cybersec` review.
   `gateway()` in `App.test.tsx` does. No test reaches the gateway.
 - Query by role and visible text, as a person finds things, not by class
   or test id.
-- Each state has a test: loading turns ready; the gateway's error; the
-  gateway not answering; an answer that is not JSON.
+- Each state has a test: loading turns ready (hold the answer with a
+  promise the test resolves); empty; the gateway's error; the gateway not
+  answering; an answer that is not JSON; an answer of the wrong shape.
 - A screen that shows data from CrateDB has a test that a hostile value
   (`<img src=x onerror=...>`) appears as text and creates no element.
 
