@@ -21,21 +21,42 @@ export class ApiError extends Error {
   }
 }
 
+type Fields = Record<string, unknown>;
+
+function isObject(body: unknown): body is Fields {
+  return typeof body === "object" && body !== null;
+}
+
 function isErrorBody(body: unknown): body is { error: string; message: string } {
+  return isObject(body) && typeof body.error === "string" && typeof body.message === "string";
+}
+
+function isCluster(body: unknown): body is Cluster {
+  return isObject(body) && typeof body.id === "string" && typeof body.label === "string";
+}
+
+function isClusterInfo(body: unknown): body is ClusterInfo {
+  if (!isObject(body) || !isCluster(body)) {
+    return false;
+  }
+  const { name, versions } = body as Fields;
   return (
-    typeof body === "object" &&
-    body !== null &&
-    typeof (body as Record<string, unknown>).error === "string" &&
-    typeof (body as Record<string, unknown>).message === "string"
+    typeof name === "string" &&
+    Array.isArray(versions) &&
+    versions.every((v: unknown) => typeof v === "string")
   );
 }
 
-async function get<T>(path: string): Promise<T> {
+/** A guard per endpoint: an answer of the wrong shape is an error, not a crash. */
+async function get<T>(path: string, is: (body: unknown) => body is T): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, { headers: { Accept: "application/json" } });
   } catch {
-    throw new ApiError("gateway_unreachable", "The cratedeck gateway did not answer.");
+    throw new ApiError(
+      "gateway_unreachable",
+      "The cratedeck gateway did not answer. Check that it is running, then reload the page.",
+    );
   }
   let body: unknown;
   try {
@@ -49,13 +70,20 @@ async function get<T>(path: string): Promise<T> {
     }
     throw new ApiError("bad_response", `The gateway answered ${response.status}.`);
   }
-  return body as T;
+  if (!is(body)) {
+    throw new ApiError("bad_response", "The gateway answered in a form cratedeck does not know.");
+  }
+  return body;
+}
+
+function isClusterList(body: unknown): body is Cluster[] {
+  return Array.isArray(body) && body.every(isCluster);
 }
 
 export function listClusters(): Promise<Cluster[]> {
-  return get<Cluster[]>("/api/clusters");
+  return get("/api/clusters", isClusterList);
 }
 
 export function getCluster(id: string): Promise<ClusterInfo> {
-  return get<ClusterInfo>(`/api/clusters/${encodeURIComponent(id)}`);
+  return get(`/api/clusters/${encodeURIComponent(id)}`, isClusterInfo);
 }

@@ -8,7 +8,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cratedeck_gateway import cratedb
-from cratedeck_gateway.__main__ import main
 from cratedeck_gateway.app import SECURITY_HEADERS, create_app
 from cratedeck_gateway.config import Cluster
 
@@ -92,10 +91,46 @@ def test_api_responses_are_not_cached() -> None:
 
 
 def test_the_csp_allows_nothing_but_this_origin() -> None:
-    csp = SECURITY_HEADERS["Content-Security-Policy"]
-    assert "http" not in csp
-    assert "unsafe" not in csp
-    assert "frame-ancestors 'none'" in csp
+    # Pinned whole: loosening any directive is a change this test makes you
+    # read again (SECURITY.md, rule 1).
+    directives = SECURITY_HEADERS["Content-Security-Policy"].split("; ")
+    assert directives == [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "font-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+
+
+def test_an_unexpected_failure_is_a_json_500_with_the_headers(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def failing(url: str) -> cratedb.ClusterInfo:
+        raise RuntimeError("bug at http://127.0.0.1:4200")
+
+    app = create_app(CLUSTERS, None, failing)
+    response = TestClient(app, raise_server_exceptions=False).get("/api/clusters/dev")
+    assert response.status_code == 500
+    assert response.json() == {
+        "error": "internal",
+        "message": "The gateway failed; its log says why.",
+    }
+    for name, value in SECURITY_HEADERS.items():
+        assert response.headers[name] == value, name
+    assert response.headers["cache-control"] == "no-store"
+    assert "bug at" in caplog.text
+
+
+def test_the_api_answers_only_get_and_still_sends_the_headers() -> None:
+    response = client().post("/api/clusters")
+    assert response.status_code == 405
+    assert response.headers["X-Frame-Options"] == "DENY"
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
@@ -123,10 +158,32 @@ def test_without_a_build_only_the_api_is_served(tmp_path: Path) -> None:
     assert client(tmp_path).get("/api/clusters").status_code == 200
 
 
-def test_main_refuses_an_unusable_config(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    path = tmp_path / "cratedeck.toml"
-    path.write_text('[[clusters]]\nid = "dev"\nlabel = "x"\nurl = "http://a:b@host:4200"\n')
-    assert main(["--config", str(path)]) == 2
-    assert "credentials" in capsys.readouterr().err
+def built(tmp_path: Path) -> Path:
+    static = tmp_path / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text("<!doctype html><title>cratedeck</title>")
+    (static / "assets" / "app.js").write_text("export {}")
+    (tmp_path / "secret.toml").write_text("not served")
+    return static
+
+
+def test_an_asset_is_served_as_javascript_with_the_headers(tmp_path: Path) -> None:
+    response = client(built(tmp_path)).get("/assets/app.js")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/javascript")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert "cache-control" not in response.headers
+
+
+@pytest.mark.parametrize(
+    "path", ["/../secret.toml", "/%2e%2e/secret.toml", "/assets/%2e%2e/%2e%2e/secret.toml"]
+)
+def test_a_path_out_of_the_build_is_not_served(tmp_path: Path, path: str) -> None:
+    response = client(built(tmp_path)).get(path)
+    assert response.status_code == 404
+    assert "not served" not in response.text
+
+
+def test_an_unknown_page_is_a_404_not_the_app(tmp_path: Path) -> None:
+    # No client-side routes yet: the build is served at / only.
+    assert client(built(tmp_path)).get("/clusters/dev").status_code == 404

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+ID = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 CLUSTER_KEYS = {"id", "label", "url"}
 
 
@@ -72,7 +72,7 @@ def cluster(entry: Any, where: str) -> Cluster:
         raise ConfigError(f"{where}: missing {sorted(missing)}")
     if not all(isinstance(entry[key], str) for key in CLUSTER_KEYS):
         raise ConfigError(f"{where}: id, label and url are strings")
-    if not ID.match(entry["id"]):
+    if not ID.fullmatch(entry["id"]):
         raise ConfigError(f"{where}: id must be lowercase letters, digits and dashes")
     if not entry["label"].strip():
         raise ConfigError(f"{where}: empty label")
@@ -88,4 +88,10 @@ def url(value: str, where: str) -> str:
         raise ConfigError(f"{where}: url must not carry credentials")
     if parsed.query or parsed.fragment or parsed.path not in ("", "/"):
         raise ConfigError(f"{where}: url is a host and port only")
+    try:
+        port = parsed.port  # urllib refuses a port above 65535 here
+    except ValueError:
+        port = 0
+    if port == 0:
+        raise ConfigError(f"{where}: url has an invalid port")
     return f"{parsed.scheme}://{parsed.netloc}"

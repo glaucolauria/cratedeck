@@ -52,7 +52,12 @@ def test_invalid_toml_says_where(tmp_path: Path) -> None:
         (config(**{"password": "secret"}), "unknown keys \\['password'\\]"),
         ({"clusters": [{"id": "dev", "label": "x"}]}, "missing \\['url'\\]"),
         (config(id="Dev Cluster"), "lowercase"),
+        ({"clusters": "dev"}, "no \\[\\[clusters\\]\\]"),
+        (config(id=""), "lowercase"),
+        (config(id="dev\n"), "lowercase"),
+        (config(id="d" * 64), "lowercase"),
         (config(id=7), "strings"),
+        (config(url=4200), "strings"),
         (config(label="  "), "empty label"),
         (config(url="ftp://127.0.0.1:4200"), "http\\(s\\)"),
         (config(url="127.0.0.1:4200"), "http\\(s\\)"),
@@ -60,9 +65,18 @@ def test_invalid_toml_says_where(tmp_path: Path) -> None:
         (config(url="http://crate@127.0.0.1:4200"), "credentials"),
         (config(url="http://127.0.0.1:4200/_sql"), "host and port only"),
         (config(url="http://127.0.0.1:4200/?x=1"), "host and port only"),
+        (config(url="http://127.0.0.1:99999"), "invalid port"),
+        (config(url="http://127.0.0.1:0"), "invalid port"),
+        (config(url="http://[::1]:99999"), "invalid port"),
     ],
 )
 def test_an_unusable_config_is_refused(data: dict[str, Any], reason: str) -> None:
     with pytest.raises(ConfigError, match=reason) as raised:
         parse(data)
     assert "secret" not in str(raised.value)
+
+
+def test_an_id_of_63_characters_and_an_ipv6_address_are_accepted() -> None:
+    assert parse(config(id="d" * 63, url="http://[::1]:4200")) == (
+        Cluster("d" * 63, "Development", "http://[::1]:4200"),
+    )

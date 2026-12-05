@@ -71,6 +71,13 @@ O gateway escuta em `127.0.0.1:8080`, só nesta máquina. Mude com `--host` e
   alcançado, o motivo vai para o log do gateway, não para o navegador.
 - As mensagens de erro do CrateDB são mostradas como texto, nunca como
   HTML.
+- O gateway não segue um redirecionamento vindo de um cluster: um nó que
+  responde com um é tratado como inacessível, então um cluster não
+  consegue mandar o gateway para outro host.
+- O gateway ainda não tem login próprio. Quem alcança a porta dele pode
+  usá-lo, então mantenha o padrão `127.0.0.1`; se ele precisar ser
+  alcançado de outro lugar, ponha-o atrás de um reverse proxy que
+  autentique e sirva HTTPS (e envie `Strict-Transport-Security`).
 
 As regras por trás disso estão no [SECURITY.pt-BR.md](../SECURITY.pt-BR.md),
 "Design rules for the app".

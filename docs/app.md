@@ -70,6 +70,13 @@ The gateway listens on `127.0.0.1:8080`, this machine only. Change it with
 - The API never returns a cluster's address. If a cluster cannot be
   reached, the reason goes to the gateway's log, not to the browser.
 - CrateDB's error messages are shown as text, never as HTML.
+- The gateway does not follow a redirect from a cluster: a node that
+  answers with one is treated as unreachable, so a cluster cannot send the
+  gateway to another host.
+- The gateway has no login of its own yet. Anyone who can reach its port
+  can use it, so keep the default `127.0.0.1`; if it must be reachable from
+  elsewhere, put it behind a reverse proxy that authenticates and serves
+  HTTPS (and sends `Strict-Transport-Security`).
 
 The rules behind these are in [SECURITY.md](../SECURITY.md), "Design rules
 for the app".
