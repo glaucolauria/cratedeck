@@ -25,13 +25,14 @@ board, and you do not invent one.
    designs.
 2. **Branch** per `git-workflow`: a task branch from `dev`, merged locally
    into `sprint/<topic>` when several go together.
-3. **Implementation**, by the orchestrating session or the stack's dev
-   agent once one exists. Inside the issue's scope and approach; anything
-   more is proposed, not done.
+3. **Implementation**, by the orchestrating session, following the
+   `gateway`, `frontend` and `cratedb` skills. Inside the issue's scope and
+   approach; anything more is proposed, not done.
 4. **The gate once**, on the branch that becomes the pull request:
    `make ci` (`quality-gate`).
 5. **`qa` and `cybersec` on the consolidated diff**, after the gate is
-   green. Reviewing a diff that still fails wastes the review.
+   green, and **`ux`** when it changes a screen in `web/`. Reviewing a diff
+   that still fails wastes the review.
 6. **The hand-back and the question**, as `git-workflow` lays them out
    ("From task to pull request"). Only on the user's answer: push, and the
    pull request into `dev` with `--assignee "@me"`, its label, and one

@@ -124,8 +124,9 @@ Isto vale qualquer que seja o código (`SECURITY.md`, "Design rules for the app"
 
 ```
 AGENTS.md              this file; AGENTS.pt-BR.md is the same for people
-.agents/skills/        git-workflow, issue-hygiene, release-management, quality-gate
-.claude/agents/        pm, qa, cybersec (agents.pt-BR/: the same for people)
+.agents/skills/        git-workflow, issue-hygiene, release-management, quality-gate,
+                       gateway, frontend, cratedb
+.claude/agents/        pm, qa, cybersec, ux (agents.pt-BR/: the same for people)
 .claude/hooks/         block_protected_push.py and its tokenizer, shell_words.py
 .claude/settings.json  permissions (allow/deny) and the push guard
 .claude/skills         a link to ../.agents/skills
@@ -217,9 +218,11 @@ que fazem.
 
 - Branches, commits, pull requests: `git-workflow`. Issues e labels:
   `issue-hygiene`. Versões e releases: `release-management`. O gate:
-  `quality-gate`.
+  `quality-gate`. O gateway: `gateway`. O frontend: `frontend`. Uma tela
+  ou pergunta montada a partir das tabelas do sistema do CrateDB: `cratedb`.
 - Agentes: o `pm` orquestra; o `qa` avalia se os testes pegariam a mudança
-  caso ela estivesse errada; o `cybersec` revisa com base no `SECURITY.md`.
+  caso ela estivesse errada; o `cybersec` revisa com base no `SECURITY.md`;
+  o `ux` revisa uma tela alterada quanto à acessibilidade e aos estados.
 - Uma mudança em `.github/`, `.claude/`, `.agents/`, no `Makefile`, em
   `tests/`, em `dev/` ou em uma dependência precisa de uma nota de segurança no
   pull request e de uma revisão do `cybersec`.
