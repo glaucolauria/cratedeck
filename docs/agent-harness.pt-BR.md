@@ -14,8 +14,8 @@ que faz o único hook.
 | Onde | O quê | Carregado |
 | --- | --- | --- |
 | `AGENTS.md` | as regras do repositório, declaradas uma única vez | em toda sessão, em toda ferramenta |
-| `.agents/skills/<name>/SKILL.md` | procedimentos: `git-workflow`, `issue-hygiene`, `release-management`, `quality-gate` | sob demanda, quando a tarefa corresponde à descrição da skill |
-| `.claude/agents/<name>.md` | sub-agentes com uma função restrita: `pm`, `qa`, `cybersec` | sob demanda, nas ferramentas que leem este formato |
+| `.agents/skills/<name>/SKILL.md` | procedimentos: `git-workflow`, `issue-hygiene`, `release-management`, `quality-gate`; da stack: `gateway`, `frontend`, `cratedb` | sob demanda, quando a tarefa corresponde à descrição da skill |
+| `.claude/agents/<name>.md` | sub-agentes com uma função restrita: `pm`, `qa`, `cybersec`, `ux` | sob demanda, nas ferramentas que leem este formato |
 | `.claude/hooks/` | a trava de push | antes de cada comando de shell, no Claude Code |
 | `.claude/settings.json` | as permissões do Claude Code (allow e deny) e o hook | em toda sessão do Claude Code |
 

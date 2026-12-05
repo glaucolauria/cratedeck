@@ -5,8 +5,9 @@
 #
 # The 7-day cooldown is the window in which a compromised or yanked release
 # is most likely to be caught upstream (SECURITY.md, "Controls in place").
-# Add the app's ecosystem (npm, ...) here in the pull request that adds its
-# lockfile.
+# The app's lockfiles: the frontend's (pnpm, under the npm ecosystem) and
+# the gateway's (uv). Their package managers hold the same 7-day cut
+# (web/pnpm-workspace.yaml, gateway/pyproject.toml).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -42,6 +43,46 @@ updates:
       default-days: 7
     groups:
       docker-compose:
+        patterns: ["*"]
+    labels:
+      - dependencies
+    commit-message:
+      prefix: build
+      include: scope
+    open-pull-requests-limit: 5
+
+  # The frontend (web/package.json, web/pnpm-lock.yaml).
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    cooldown:
+      default-days: 7
+    groups:
+      web:
+        patterns: ["*"]
+    labels:
+      - dependencies
+    commit-message:
+      prefix: build
+      include: scope
+    open-pull-requests-limit: 5
+
+  # The gateway (gateway/pyproject.toml, gateway/uv.lock).
+  - package-ecosystem: uv
+    directory: /gateway
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    cooldown:
+      default-days: 7
+    groups:
+      gateway:
         patterns: ["*"]
     labels:
       - dependencies

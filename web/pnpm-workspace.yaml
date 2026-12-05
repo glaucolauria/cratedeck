@@ -1,0 +1,26 @@
+# pnpm's settings for the frontend.
+#
+# AGENTS.md, rule 5: a release younger than seven days (10080 minutes) is
+# not installed. A security fix Dependabot opens before then needs a
+# one-off entry in minimumReleaseAgeExclude, removed once it has aged.
+minimumReleaseAge: 10080
+
+# Security fixes younger than the cooldown, one exact version each. Remove
+# the entry once the version is seven days old, and the override once the
+# packages that depend on it require the fixed version themselves.
+minimumReleaseAgeExclude:
+  # GHSA-w3gc-668g-rf8f (high; Windows only): published 2026-11-28, ages 2026-12-05.
+  - cross-spawn@7.1.1
+  # GHSA-3924-r96c-gp9w (low): published 2026-11-30, ages 2026-12-07.
+  - minimatch@11.0.10
+
+# The fixed versions, for the dependencies of ESLint and typescript-eslint
+# that still ask for a vulnerable one.
+overrides:
+  "cross-spawn@>=7.0.0 <7.1.1": 7.1.1
+  "minimatch@>=11.0.6 <=11.0.9": 11.0.10
+
+# No dependency runs an install script unless it is listed here, and one
+# that asks to fails the install instead of being skipped in silence.
+onlyBuiltDependencies: []
+strictDepBuilds: true

@@ -51,19 +51,22 @@ merge:
   They execute on a maintainer's machine when a branch is checked out and
   worked on.
 - A dependency added, removed or updated.
-- In the app, once it exists: how CrateDB credentials are entered, held,
-  sent and forgotten; SQL the app builds itself; how data from the
-  database is rendered; any network request; how the app is served and
-  configured (headers, CORS guidance, the container image).
+- In the app (`gateway/`, `web/`): how CrateDB credentials are entered,
+  held, sent and forgotten; SQL the app builds itself; how data from the
+  database is rendered; any network request; which clusters the gateway
+  may reach; how the app is served and configured (headers, the container
+  image).
 
 ## Design rules for the app
 
 They hold from the first line of app code, and a change that breaks one is
 a vulnerability, not a feature:
 
-1. **Only the configured cluster.** The browser talks to the CrateDB
-   cluster the user configured and to nothing else: no telemetry, no CDN,
-   no web font, no update check. Everything the app needs is in its build.
+1. **Only the configured clusters.** The browser talks to cratedeck's own
+   origin and to nothing else: no telemetry, no CDN, no web font, no
+   update check. Everything the app needs is in its build. The gateway
+   talks only to the clusters in its configuration; the browser names a
+   cluster by its id, never by an address.
 2. **Data is text.** Every value from the database (rows, names,
    messages, error text) is rendered as text, never as HTML.
 3. **Identifiers are quoted, values are bound.** The user's own SQL is
@@ -72,7 +75,7 @@ a vulnerability, not a feature:
    every value as a parameter.
 4. **Credentials stay put.** Never logged, never in a URL, never written
    to storage the user did not choose, never sent anywhere but the
-   configured cluster.
+   configured clusters.
 5. **Least privilege in the docs.** Setup guidance never recommends a
    wildcard CORS origin together with credentials, nor a superuser where a
    narrower user would do.
@@ -153,7 +156,9 @@ Stated so nobody assumes a protection that is not there.
 - **Some pins are invisible to automation.** The gate's tools and their
   resolution date (`Makefile`) and uv's version (`check.yml`) move by
   hand; Dependabot does not see them. semgrep's rule packs are fetched
-  from its registry on every run, unpinned.
+  from its registry on every run, unpinned. pnpm is fetched by `npm exec`
+  at the version the `Makefile` pins, without a lockfile for pnpm itself,
+  and uv downloads the gateway's Python at run time.
 - **The private-name check runs only where the list is.** The list of
   names that must never be published stays off the repository, so CI
   cannot check it: the maintainer's `make ci` before a push is the

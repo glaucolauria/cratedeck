@@ -14,22 +14,30 @@ eles discordarem, eles vencem, e este arquivo é corrigido.
 
 | Target | Roda | Observações |
 | --- | --- | --- |
-| `test` | pytest sobre `tests/` | os testes da trava de push e as verificações de estrutura do repositório (`tests/harness`); o compose e o seed do cluster de desenvolvimento (`tests/dev`) |
-| `security` | semgrep, `--error` | `p/python`, `p/secrets`, `p/security-audit`, `p/cwe-top-25`, `p/owasp-top-ten`, `p/ci` sobre `.github .claude .agents dev tests` |
+| `install` | `uv sync --locked` (gateway), `pnpm install --frozen-lockfile` (web) | exatamente os lockfiles; um lockfile desatualizado falha aqui |
+| `fmt` | `ruff format`, `ruff check --fix`, Prettier `--write` | só no `check`: reescreve arquivos |
+| `fmt-check` | `ruff format --check`, Prettier `--check` | o lado do `ci` do `fmt` |
+| `lint` | `ruff check` (gateway), ESLint `--max-warnings 0` (web) | o ESLint proíbe `dangerouslySetInnerHTML`, `innerHTML` e `insertAdjacentHTML` (SECURITY.md, regra 2) |
+| `types` | `mypy --strict` (gateway), `tsc --noEmit` (web) | |
+| `test` | pytest sobre `tests/`; o pytest do gateway; Vitest | `tests/harness`: a trava de push e a estrutura do repositório; `tests/dev`: o cluster de desenvolvimento; `gateway/tests`, `web/src/*.test.tsx`: o app, contra fakes na fronteira da rede |
+| `build` | `vite build` para `gateway/src/cratedeck_gateway/static` | ignorado pelo git; servido pelo gateway |
+| `security` | semgrep, `--error` | `p/python`, `p/typescript`, `p/javascript`, `p/react`, `p/secrets`, `p/security-audit`, `p/cwe-top-25`, `p/owasp-top-ten`, `p/ci` sobre `.github .claude .agents dev gateway web tests` |
+| `audit` | `pip-audit` (gateway), `pnpm audit --audit-level moderate` (web) | vulnerabilidades conhecidas no que os lockfiles instalam |
 | `workflows` | zizmor | os workflows e o `dependabot.yml`; auditorias online quando `GH_TOKEN` está definido |
-| `check` | tudo o que está acima | o terminal de um desenvolvedor; pode reescrever arquivos quando existirem formatadores |
-| `ci` | o mesmo, só verificando | o que o `check.yml` roda |
+| `check` | `install fmt lint types test build security audit workflows` | o terminal de um desenvolvedor |
+| `ci` | o mesmo com `fmt-check`, só verificando | o que o `check.yml` roda, um step por target |
 | `clean` | remove `.cache/` | |
 
-Toda ferramenta roda via `uvx` na versão exata das variáveis do `Makefile`,
-então o único requisito é o `uv`. O `UV_EXCLUDE_NEWER`, exportado pelo
-`Makefile`, resolve as dependências das próprias ferramentas numa data fixa:
-mover um pin é mover essa data também, para pelo menos 7 dias antes do dia,
-num pull request `dependencies`. Caches e relatórios vão para `.cache/`.
-
-**Os targets do app** (`install`, `fmt`, `lint`, `types`, os testes do app,
-`build`) chegam com a stack, no mesmo pull request que adiciona o código do
-app, junto com os seus steps no `check.yml` e os seus packs em `SEMGREP`.
+Dois tipos de ferramenta. As do próprio repositório (pytest sobre
+`tests/`, semgrep, zizmor) rodam via `uvx` nas versões exatas das variáveis
+do `Makefile`; o `UV_EXCLUDE_NEWER`, passado só ao `uvx`, resolve as
+dependências delas numa data fixa: mover um pin é mover essa data também,
+para pelo menos 7 dias antes do dia, num pull request `dependencies`. As
+ferramentas do app vêm dos lockfiles dele (`gateway/uv.lock`,
+`web/pnpm-lock.yaml`), que guardam o próprio corte de 7 dias e que o
+Dependabot atualiza. Um desenvolvedor precisa do `uv` e do Node em
+`web/.node-version`; o pnpm roda na `PNPM_VERSION` via `npm exec`. Caches e
+relatórios vão para `.cache/`.
 
 ## No CI
 
@@ -38,7 +46,7 @@ O `check.yml` em todo pull request para a `dev` ou a `main`:
 - `gate`, uma matriz sobre `ubuntu-24.04` (amd64) e `ubuntu-24.04-arm`
   (arm64): um step por target do `make ci`, cada um rodando mesmo depois que
   um anterior falhou, para que uma única execução reporte todas as falhas.
-  O build do app entra nessa matriz.
+  O build do app roda nessa matriz.
 - `check`, depois de todos os jobs da matriz: a dependency review (novas
   dependências com advisory de severidade moderada ou pior, ou com uma
   licença incompatível com Apache-2.0), e então falha a menos que todos os
@@ -57,7 +65,9 @@ de novo só os jobs que falharam (`gh run rerun <id> --failed`).
 ## Quando rodar o quê
 
 ```bash
-make test        # while changing the hooks or the repository's structure
+make test        # while changing the hooks, the repository's structure or the app
+make lint types  # while changing the app
+make run         # to see the app against `make cluster`
 make workflows   # after touching .github/workflows or dependabot.yml
 make ci          # once, on the branch that becomes the pull request
 ```

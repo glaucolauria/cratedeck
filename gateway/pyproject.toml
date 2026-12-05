@@ -1,0 +1,62 @@
+[project]
+name = "cratedeck-gateway"
+version = "0.0.0"
+description = "cratedeck's gateway: serves the app and talks to the configured CrateDB clusters."
+license = "Apache-2.0"
+requires-python = ">=3.15"
+dependencies = [
+    "crate==2.4.0",
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+]
+
+[project.scripts]
+cratedeck-gateway = "cratedeck_gateway.__main__:main"
+
+[dependency-groups]
+dev = [
+    "httpx2==2.16.2",
+    "mypy==2.4.1",
+    "pip-audit==2.10.1",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cratedeck_gateway"]
+# The frontend's build, which .gitignore leaves out of the repository.
+artifacts = ["src/cratedeck_gateway/static/**"]
+
+# AGENTS.md, rule 5: nothing younger than seven days is resolved. Recorded
+# in uv.lock, so every `uv sync --locked` holds to the same cut.
+[tool.uv]
+exclude-newer = "7 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-p", "no:cacheprovider", "--strict-markers"]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "A", "C4", "SIM", "RUF", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is how pytest asserts.
+"tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+# The crate client ships no type information.
+[[tool.mypy.overrides]]
+module = ["crate", "crate.*"]
+ignore_missing_imports = true

@@ -25,10 +25,15 @@ Leia o `AGENTS.md` primeiro, depois os testes ao lado da mudança.
   fazer.
 - Para uma correção de bug, encontre o teste de regressão. Se ele teria
   passado antes da correção, não é um teste de regressão.
-- Nenhum teste chega a um cluster real ou à internet. Os testes do app
-  respondem no lugar do endpoint HTTP do CrateDB com fixtures, na fronteira
-  de rede; uma suíte de integração, quando houver, roda contra um contêiner
-  do CrateDB que ela mesma sobe, e é marcada como tal.
+- Nenhum teste chega a um cluster real ou à internet. Os testes do gateway
+  passam fakes ao `create_app()` e às funções do `cratedb.py`, levantando
+  as exceções reais do cliente `crate`; os do frontend substituem o `fetch`
+  por caminho. Uma suíte de integração, quando houver, roda contra um
+  contêiner do CrateDB que ela mesma sobe, e é marcada como tal.
+- Um endpoint do gateway: o sucesso, e cada erro que a skill `gateway`
+  lista (cluster desconhecido, inacessível, recusado). Uma tela: cada
+  estado do `Load<T>`, e um valor hostil vindo do CrateDB mostrado como
+  texto (`frontend`).
 - Os dados de teste são sintéticos (`AGENTS.md`, "Public repository").
 - Para os hooks: cada forma de comando que a trava precisa negar, e as que
   ela precisa deixar passar, são casos nomeados em

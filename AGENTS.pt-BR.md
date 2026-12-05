@@ -15,9 +15,8 @@ O repositório é público e aberto a contribuições. Tudo o que há nele, e
 tudo o que se diz nas suas issues e pull requests, é lido por estranhos:
 "Repositório público", abaixo, é uma restrição rígida.
 
-**Formato:** aplicação web. **Stack:** ainda não escolhida (abaixo).
-**Modelo de estágios:** dois estágios, `dev` → `main`. **Status:** pré-alfa, ainda sem
-código do app.
+**Formato:** aplicação web. **Stack:** um frontend React atrás de um gateway Python (abaixo).
+**Modelo de estágios:** dois estágios, `dev` → `main`. **Status:** pré-alfa.
 
 ## Antes de toda tarefa
 
@@ -101,14 +100,22 @@ uma promoção que incrementa a versão gera (`create_release.yml`).
 
 ## Stack
 
-Não escolhida. O primeiro pull request com código do app a registra aqui,
-com o motivo de cada escolha, e adiciona os seus targets ao `Makefile` e o
-seu ecossistema ao `.github/dependabot.yml`. Seja ela qual for, isto já vale
-(`SECURITY.md`, "Design rules for the app"):
+Escolhida na #5 (2026-12-05), onde as opções foram comparadas. Mudar uma
+camada é uma issue própria.
 
-- O navegador fala apenas com o cluster CrateDB que o usuário configurou:
-  sem telemetria, sem CDN, sem web font ou script vindo de qualquer outro
-  lugar.
+| Camada | Escolha | Por quê |
+| --- | --- | --- |
+| Arquitetura | o app mais um gateway pequeno; o navegador fala só com o gateway, o gateway só com os clusters da sua configuração | uma página de outra origem não consegue chamar o CrateDB a menos que todo nó rode com CORS ligado e seja reiniciado; o gateway não toca no cluster, e é onde ficam os headers de segurança |
+| Gateway | Python 3.15, FastAPI, o cliente oficial `crate` (`gateway/`) | os mantenedores trabalham com Python; o cliente converte os tipos do CrateDB e levanta os erros dele |
+| Frontend | React 19, Vite, TypeScript (`web/`) | o maior grupo de contribuidores e de componentes |
+| Pacotes | `uv` (`gateway/uv.lock`, `exclude-newer = "7 days"`), pnpm (`web/pnpm-lock.yaml`, `minimumReleaseAge: 10080`) | lockfiles, e o corte de 7 dias (regra 5) mantido pelo próprio gerenciador de pacotes |
+| Verificações | `ruff`, `mypy --strict`, `pytest`, `pip-audit`; ESLint, Prettier, `tsc`, Vitest, `pnpm audit` | cada uma roda no `make ci` (`quality-gate`) |
+
+Isto vale qualquer que seja o código (`SECURITY.md`, "Design rules for the app"):
+
+- O navegador fala apenas com a origem do próprio cratedeck, e o cratedeck
+  apenas com os clusters configurados no servidor: sem telemetria, sem
+  CDN, sem web font ou script vindo de qualquer outro lugar.
 - Todo valor vindo do banco é renderizado como texto, nunca como HTML.
 - Credenciais nunca são gravadas em um armazenamento que o usuário não
   escolheu, nunca vão para log, nunca são postas em uma URL.
@@ -117,15 +124,18 @@ seu ecossistema ao `.github/dependabot.yml`. Seja ela qual for, isto já vale
 
 ```
 AGENTS.md              this file; AGENTS.pt-BR.md is the same for people
-.agents/skills/        git-workflow, issue-hygiene, release-management, quality-gate
-.claude/agents/        pm, qa, cybersec (agents.pt-BR/: the same for people)
+.agents/skills/        git-workflow, issue-hygiene, release-management, quality-gate,
+                       gateway, frontend, cratedb
+.claude/agents/        pm, qa, cybersec, ux (agents.pt-BR/: the same for people)
 .claude/hooks/         block_protected_push.py and its tokenizer, shell_words.py
 .claude/settings.json  permissions (allow/deny) and the push guard
 .claude/skills         a link to ../.agents/skills
 .github/               workflows/, rulesets/ (as applied), issue forms, PR template,
                        CODEOWNERS, dependabot.yml, release.yml
 dev/                   compose.yaml and seed.py: the development cluster
-docs/                  repository-settings, agent-harness, dev-cluster (each with .pt-BR.md)
+gateway/               the Python gateway (FastAPI), its tests and uv.lock
+web/                   the React frontend (Vite), its tests and pnpm-lock.yaml
+docs/                  repository-settings, agent-harness, dev-cluster, app (each with .pt-BR.md)
 tests/harness/         the hook's tests and the repository's structure checks
 tests/dev/             the development cluster's checks
 ```
@@ -188,8 +198,14 @@ uma delas é uma issue própria, aberta por um mantenedor.
 O que o gate e as configurações ainda não fazem, para que ninguém presuma
 que fazem.
 
-- Sem código do app, então sem formatação, linting, checagem de tipos ou
-  testes do app: eles chegam com a stack.
+- Nenhum teste ponta a ponta roda o app contra um cluster ainda: os testes
+  do gateway e do frontend respondem na fronteira da rede com fakes. Um
+  chega com a primeira funcionalidade, contra o `make cluster`.
+- Ainda não há imagem de container do app; ele roda com `make run`.
+- O `create_release.yml` lê a versão de um `package.json` ou
+  `pyproject.toml` na raiz, e os do app ficam em `web/` e `gateway/` (os
+  dois em `0.0.0`): nada é liberado até que a primeira release decida onde
+  mora a versão do app.
 - O CodeQL (default setup) analisa a branch padrão, a `dev`: os workflows
   e os hooks em Python. Ele passa a cobrir a linguagem do app quando ela
   chegar à `dev`; confirme isso na aba Security depois do primeiro merge do
@@ -202,9 +218,11 @@ que fazem.
 
 - Branches, commits, pull requests: `git-workflow`. Issues e labels:
   `issue-hygiene`. Versões e releases: `release-management`. O gate:
-  `quality-gate`.
+  `quality-gate`. O gateway: `gateway`. O frontend: `frontend`. Uma tela
+  ou pergunta montada a partir das tabelas do sistema do CrateDB: `cratedb`.
 - Agentes: o `pm` orquestra; o `qa` avalia se os testes pegariam a mudança
-  caso ela estivesse errada; o `cybersec` revisa com base no `SECURITY.md`.
+  caso ela estivesse errada; o `cybersec` revisa com base no `SECURITY.md`;
+  o `ux` revisa uma tela alterada quanto à acessibilidade e aos estados.
 - Uma mudança em `.github/`, `.claude/`, `.agents/`, no `Makefile`, em
   `tests/`, em `dev/` ou em uma dependência precisa de uma nota de segurança no
   pull request e de uma revisão do `cybersec`.
@@ -219,7 +237,7 @@ make ci       # verifying only; what .github/workflows/check.yml runs
 ## CI/CD
 
 - `check.yml`: o gate nos pull requests para a `dev` e a `main`. O `gate`
-  roda `make ci` em amd64 e arm64 (e o build do app, quando ele existir);
+  roda `make ci` em amd64 e arm64, incluindo o build do app;
   o `check` acrescenta a dependency review e só passa quando todos os jobs
   da matriz passaram. Obrigatório.
 - `pr-title.yml`: o título é um título Conventional Commits. Obrigatório.

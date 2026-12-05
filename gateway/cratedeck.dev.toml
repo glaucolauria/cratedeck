@@ -1,0 +1,7 @@
+# The development cluster (dev/compose.yaml, docs/dev-cluster.md), for
+# `make run` and `make dev-gateway`.
+
+[[clusters]]
+id = "dev"
+label = "Development cluster"
+url = "http://127.0.0.1:4200"
