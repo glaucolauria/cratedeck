@@ -46,7 +46,10 @@ make cluster-reset   # stop and delete the data
 The seed waits up to 180 seconds for both nodes to join and the cluster
 to be green, and says why when it gives up. It can be run as often as you
 like: every run drops the demo tables and recreates them with the same
-rows. Its options: `python3 dev/seed.py --help`.
+rows. It only does that on a cluster named `cratedeck-dev`, the name
+`dev/compose.yaml` gives it: if something else answers on port 4200 (a
+CrateDB of your own, a tunnel), the seed leaves it alone and says so. Its
+options, `--cluster-name` among them: `python3 dev/seed.py --help`.
 
 ## What is in it
 
@@ -72,3 +75,8 @@ The cluster has no authentication: every connection is the superuser,
 `crate`. That is why `dev/compose.yaml` binds every port to `127.0.0.1`,
 and a test (`tests/dev/test_dev_cluster.py`) fails if a port is published
 on any other address. Do not change that to reach it from another machine.
+
+Loopback keeps other machines out, not the pages open in your own browser:
+a web page you visit can send requests to `http://127.0.0.1:4200`, and the
+cluster would run them as `crate`. Keep only the synthetic data in it, and
+stop it (`make cluster-down`) when you are not using it.

@@ -5,7 +5,7 @@
 
 # Security-sensitive surfaces, listed so that broadening the default above
 # never silently loosens review here. Later matches win; keep these last.
-# .claude/, .agents/, the Makefile and tests/ run on a maintainer's machine
+# .claude/, .agents/, the Makefile, tests/ and dev/ run on a maintainer's machine
 # when they check a branch out: review them as code that executes.
 /.github/            @glaucolauria
 /.claude/            @glaucolauria
@@ -14,5 +14,6 @@
 /CLAUDE.md           @glaucolauria
 /Makefile            @glaucolauria
 /tests/              @glaucolauria
+/dev/                @glaucolauria
 /SECURITY.md         @glaucolauria
 /SECURITY.pt-BR.md   @glaucolauria

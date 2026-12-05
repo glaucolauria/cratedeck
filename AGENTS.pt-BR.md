@@ -206,7 +206,7 @@ que fazem.
 - Agentes: o `pm` orquestra; o `qa` avalia se os testes pegariam a mudança
   caso ela estivesse errada; o `cybersec` revisa com base no `SECURITY.md`.
 - Uma mudança em `.github/`, `.claude/`, `.agents/`, no `Makefile`, em
-  `tests/harness/` ou em uma dependência precisa de uma nota de segurança no
+  `tests/`, em `dev/` ou em uma dependência precisa de uma nota de segurança no
   pull request e de uma revisão do `cybersec`.
 
 ## O quality gate

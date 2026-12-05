@@ -47,7 +47,10 @@ make cluster-reset   # para e apaga os dados
 O seed espera até 180 segundos para os dois nós entrarem e o cluster ficar
 verde, e diz por que quando desiste. Pode ser executado quantas vezes
 quiser: cada execução apaga as tabelas de demonstração e as recria com as
-mesmas linhas. Suas opções: `python3 dev/seed.py --help`.
+mesmas linhas. Ele só faz isso num cluster chamado `cratedeck-dev`, o nome
+que o `dev/compose.yaml` dá a ele: se outra coisa responder na porta 4200
+(um CrateDB seu, um túnel), o seed não mexe nela e avisa. Suas opções,
+`--cluster-name` entre elas: `python3 dev/seed.py --help`.
 
 ## O que tem nele
 
@@ -73,3 +76,9 @@ O cluster não tem autenticação: toda conexão é o superusuário, `crate`. Po
 isso o `dev/compose.yaml` liga todas as portas a `127.0.0.1`, e um teste
 (`tests/dev/test_dev_cluster.py`) falha se uma porta for publicada em
 qualquer outro endereço. Não mude isso para acessá-lo de outra máquina.
+
+O loopback mantém outras máquinas fora, não as páginas abertas no seu
+próprio navegador: uma página que você visita pode enviar requisições para
+`http://127.0.0.1:4200`, e o cluster as executaria como `crate`. Mantenha
+nele apenas os dados sintéticos, e pare-o (`make cluster-down`) quando não
+estiver usando.

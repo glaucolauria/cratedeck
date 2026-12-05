@@ -48,8 +48,9 @@ do merge:
 - Qualquer coisa em `.github/`: workflows, `dependabot.yml`, `CODEOWNERS`,
   os rulesets. Mudanças de workflow são mudanças de segurança.
 - O harness de agentes: `.claude/` (settings e hooks), `.agents/`, o
-  `Makefile` e `tests/harness/`. Eles executam na máquina de um mantenedor
-  quando uma branch é baixada e trabalhada.
+  `Makefile`, `tests/` e `dev/` (o cluster de desenvolvimento e seu seed).
+  Eles executam na máquina de um mantenedor quando uma branch é baixada e
+  trabalhada.
 - Uma dependência adicionada, removida ou atualizada.
 - No app, quando ele existir: como as credenciais do CrateDB são informadas,
   mantidas, enviadas e esquecidas; o SQL que o próprio app monta; como os

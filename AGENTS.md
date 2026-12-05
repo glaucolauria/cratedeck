@@ -191,7 +191,7 @@ What the gate and the settings do not do yet, so nobody assumes they do.
 - Agents: `pm` orchestrates; `qa` judges whether the tests would catch the
   change being wrong; `cybersec` reviews against `SECURITY.md`.
 - A change to `.github/`, `.claude/`, `.agents/`, the `Makefile`,
-  `tests/harness/` or a dependency needs a security note in the pull
+  `tests/`, `dev/` or a dependency needs a security note in the pull
   request and a `cybersec` review.
 
 ## The quality gate

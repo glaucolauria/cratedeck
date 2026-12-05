@@ -30,6 +30,10 @@ from typing import Any, Callable
 DEFAULT_URL = "http://127.0.0.1:4200"
 DEFAULT_NODES = 2
 DEFAULT_TIMEOUT = 180.0
+# The name dev/compose.yaml gives the cluster. The seed drops tables only
+# on a cluster of this name, so that it never empties another one that
+# happens to answer on the same address (a local install, a tunnel).
+CLUSTER_NAME = "cratedeck-dev"
 SEED = 20261124
 
 CUSTOMERS = 200
@@ -71,6 +75,10 @@ class Client:
         parsed = urllib.parse.urlsplit(url)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise SeedError(f"not an http(s) URL: {url!r}")
+        if parsed.username or parsed.password:
+            # Credentials are never put in a URL (SECURITY.md): it ends up
+            # in logs and error messages. The dev cluster needs none.
+            raise SeedError("the URL must not carry credentials")
         self.url = url.rstrip("/")
         self.endpoint = self.url + "/_sql"
         self.opener = opener
@@ -92,12 +100,18 @@ class Client:
         try:
             # The scheme is checked in __init__: http or https only.
             with self.opener(request, timeout=self.request_timeout) as response:
-                return json.load(response)
+                payload = json.load(response)
         except urllib.error.HTTPError as error:
             raise SeedError(f"{first_line(stmt)}: {error_message(error)}") from None
         except (urllib.error.URLError, OSError) as error:
             reason = getattr(error, "reason", error)
             raise ConnectionError(f"cannot reach {self.url}: {reason}") from None
+        except ValueError:
+            # A body that is not JSON: a proxy's page, a node still starting.
+            raise SeedError(f"{first_line(stmt)}: the answer is not JSON") from None
+        if not isinstance(payload, dict):
+            raise SeedError(f"{first_line(stmt)}: unexpected answer {payload!r:.80}")
+        return payload
 
 
 def first_line(stmt: str) -> str:
@@ -123,6 +137,17 @@ def cluster_state(client: Client) -> tuple[int, int]:
         "SELECT count(*) FROM sys.health WHERE health <> 'GREEN'"
     )["rows"][0][0]
     return int(nodes), int(unhealthy)
+
+
+def check_cluster_name(client: Client, expected: str) -> None:
+    """Raise unless the cluster's name is `expected`."""
+    name = client.sql("SELECT name FROM sys.cluster")["rows"][0][0]
+    if name != expected:
+        raise SeedError(
+            f"the cluster at {client.url} is named {name!r}, not {expected!r}: "
+            "its tables are left alone. If you do mean to drop and recreate "
+            f"the demo tables there, pass --cluster-name {name}."
+        )
 
 
 def wait_for_cluster(client: Client, nodes: int, timeout: float,
@@ -410,17 +435,24 @@ def insert(client: Client, table: str, columns: list[str], rows: list[list],
            batch: int = 500) -> None:
     placeholders = ", ".join("?" for _ in columns)
     stmt = f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})"
-    for start in range(0, len(rows), batch):
-        result = client.sql(stmt, bulk_args=rows[start:start + batch])
-        failed = sum(1 for r in result.get("results", []) if r.get("rowcount") == -2)
+    for number, start in enumerate(range(0, len(rows), batch), 1):
+        chunk = rows[start:start + batch]
+        results = client.sql(stmt, bulk_args=chunk).get("results")
+        # CrateDB answers a bulk request with one result per row; a row it
+        # refused has a rowcount of -2.
+        if not isinstance(results, list) or len(results) != len(chunk):
+            raise SeedError(f"{table}: batch {number} got no result for every row")
+        failed = sum(1 for r in results if r.get("rowcount") != 1)
         if failed:
-            raise SeedError(f"{table}: {failed} rows of a batch were not inserted")
+            raise SeedError(f"{table}: {failed} rows of batch {number} were not inserted")
 
 
 def seed(client: Client, nodes: int, timeout: float,
+         cluster_name: str = CLUSTER_NAME,
          log: Callable[[str], None] = print) -> None:
     log(f"waiting for {nodes} nodes at {client.url} …")
     wait_for_cluster(client, nodes, timeout)
+    check_cluster_name(client, cluster_name)
     for stmt in DROP + CREATE:
         client.sql(stmt)
     for table, (columns, rows) in dataset().items():
@@ -433,7 +465,8 @@ def seed(client: Client, nodes: int, timeout: float,
     log("done.")
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None,
+         opener: Opener = urllib.request.urlopen) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--url", default=DEFAULT_URL,
                         help=f"the cluster's HTTP endpoint (default {DEFAULT_URL})")
@@ -441,9 +474,13 @@ def main(argv: list[str] | None = None) -> int:
                         help=f"nodes to wait for (default {DEFAULT_NODES})")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT,
                         help=f"seconds to wait for the cluster (default {DEFAULT_TIMEOUT:.0f})")
+    parser.add_argument("--cluster-name", default=CLUSTER_NAME,
+                        help="seed only a cluster of this name, since the seed drops "
+                             f"its demo tables first (default {CLUSTER_NAME})")
     options = parser.parse_args(argv)
     try:
-        seed(Client(options.url), options.nodes, options.timeout)
+        seed(Client(options.url, opener), options.nodes, options.timeout,
+             options.cluster_name)
     except (SeedError, ConnectionError) as error:
         print(f"seed: {error}", file=sys.stderr)
         return 1
