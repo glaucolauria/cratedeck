@@ -351,7 +351,8 @@ def readings(rng: random.Random) -> list[list]:
         device, position = rng.choice(devices)
         rows.append([
             device,
-            iso(EPOCH + timedelta(seconds=rng.randint(0, 182 * 24 * 3600))),
+            # January to June: six monthly partitions, July untouched.
+            iso(EPOCH + timedelta(seconds=rng.randint(0, 181 * 24 * 3600 - 1))),
             round(rng.gauss(22, 6), 2),
             round(rng.uniform(15, 95), 1),
             rng.randint(0, 100),

@@ -160,11 +160,12 @@ def test_email_addresses_use_the_reserved_example_domains():
         assert domain in {"example.com", "example.org", "example.net"}, domain
 
 
-def test_readings_fill_several_monthly_partitions():
+def test_readings_fill_six_monthly_partitions():
+    """docs/dev-cluster.md promises six partitions, January to June."""
     columns, rows = seed.dataset()["iot.readings"]
     index = columns.index("ts")
     months = {row[index][:7] for row in rows}
-    assert len(months) >= 3
+    assert months == {f"2026-{m:02d}" for m in range(1, 7)}
 
 
 # --------------------------------------------------------- HTTP and waiting
@@ -542,7 +543,7 @@ def test_every_value_fits_its_column_type():
 
 
 # sha256 of the dataset as sorted JSON; the same on Python 3.12 and 3.14.
-PINNED_DIGEST = "49b12f18981e2d6e28902693e30cae9b9a6a10e692b84ca7d9a19a8dc1f3243f"
+PINNED_DIGEST = "a37e360a6e160e9f745fb3c6d10abb407fc290761cad26afe10d92d2b3287a46"
 
 
 def test_the_data_has_not_drifted():
