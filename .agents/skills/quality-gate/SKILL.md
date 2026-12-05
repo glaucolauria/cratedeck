@@ -13,8 +13,8 @@ they disagree, they win, and this file is fixed.
 
 | Target | Runs | Notes |
 | --- | --- | --- |
-| `test` | pytest over `tests/` | the push guard's tests and the repository's structure checks (`tests/harness`) |
-| `security` | semgrep, `--error` | `p/python`, `p/secrets`, `p/security-audit`, `p/cwe-top-25`, `p/owasp-top-ten`, `p/ci` over `.github .claude .agents tests` |
+| `test` | pytest over `tests/` | the push guard's tests and the repository's structure checks (`tests/harness`); the development cluster's compose file and seed (`tests/dev`) |
+| `security` | semgrep, `--error` | `p/python`, `p/secrets`, `p/security-audit`, `p/cwe-top-25`, `p/owasp-top-ten`, `p/ci` over `.github .claude .agents dev tests` |
 | `workflows` | zizmor | the workflows and `dependabot.yml`; online audits when `GH_TOKEN` is set |
 | `check` | all of the above | a developer's terminal; may rewrite files once formatters exist |
 | `ci` | the same, verifying only | what `check.yml` runs |

@@ -47,8 +47,9 @@ merge:
 - Anything under `.github/`: workflows, `dependabot.yml`, `CODEOWNERS`,
   the rulesets. Workflow changes are security changes.
 - The agent harness: `.claude/` (settings and hooks), `.agents/`, the
-  `Makefile` and `tests/harness/`. They execute on a maintainer's machine
-  when a branch is checked out and worked on.
+  `Makefile`, `tests/` and `dev/` (the development cluster and its seed).
+  They execute on a maintainer's machine when a branch is checked out and
+  worked on.
 - A dependency added, removed or updated.
 - In the app, once it exists: how CrateDB credentials are entered, held,
   sent and forgotten; SQL the app builds itself; how data from the
