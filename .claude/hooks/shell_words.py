@@ -3,8 +3,10 @@
 Used by the push guard (block_protected_push.py), which needs to know
 whether a command line runs `git push` anywhere in it: after a `;` or a
 `)` with or without a space, on a later line or after a comment, behind
-`FOO=1` or `sudo`, inside `( )`, `$( )` or backticks, quoted or not, or as
-the command of `sh -c "..."`, `eval` or `xargs`.
+`FOO=1`, `sudo` or a redirection, inside `( )`, `$( )` or backticks, quoted
+or not, or as the command of `sh -c "..."`, `eval` or `xargs`. Redirections
+are no part of the command they stand in, and the output of a substitution
+is a word nobody can read in advance.
 
 Approximate on purpose. It does not expand variables, aliases or scripts,
 and a heredoc body is read as commands. A line with an unbalanced quote is
@@ -23,6 +25,8 @@ import shlex
 # is then split into the operators below, longest first.
 PUNCTUATION = frozenset("();<>|&")
 OPERATORS = (
+    "<<<",
+    "&>>",
     "&&",
     "||",
     ";;",
@@ -48,6 +52,15 @@ OPERATORS = (
 SEPARATORS = frozenset(
     {"&&", "||", ";", ";;", ";&", "|", "|&", "&", "(", ")", "{", "}", "!"}
 )
+# Operators that redirect: they and the word after them (the target) are
+# no part of the command, wherever they stand (`2>/dev/null git push`).
+REDIRECTIONS = frozenset(
+    {"<", ">", ">>", ">|", "<>", "<<", "<<<", "<&", ">&", "&>", "&>>"}
+)
+# The file descriptor before a redirection (`2>`, `{fd}>`). shlex returns
+# it as a word of its own, `2>x` and `2 >x` alike, so a lone number before
+# a redirection is dropped either way.
+DESCRIPTOR = re.compile(r"^(\d+|\{[A-Za-z_][A-Za-z0-9_]*\})$")
 # Outside quotes, a `#` after one of these, or at the start, opens a
 # comment; anywhere else it is part of a word (`a#b`, `$#`).
 WORD_BREAKS = frozenset(" \t\n;&|()<>")
@@ -109,14 +122,17 @@ def basename(word: str) -> str:
 def normalized(command: str, quoting: bool = True) -> str | None:
     """The line as shlex should read it; None when a quote is unbalanced.
 
-    Outside quotes, a comment is dropped and a newline or a backtick ends
-    a command the way `;` does. Inside quotes everything stays, newlines
-    included. A line continuation (`\\` and a newline) joins two lines,
-    even in the middle of a word. With `quoting` off, quote characters are
-    plain characters.
+    Outside quotes, a comment is dropped and a newline ends a command the
+    way `;` does. Inside quotes everything stays, newlines included. A
+    backtick substitution, outside single quotes, is rewritten as `$( )`:
+    its output stays a word of the command around it, which the guard
+    cannot read, and its body is still read as commands. A line
+    continuation (`\\` and a newline) joins two lines, even in the middle
+    of a word. With `quoting` off, quote characters are plain characters.
     """
     out: list[str] = []
     quote = ""
+    backtick = False
     word_start = True
     index = 0
     while index < len(command):
@@ -128,7 +144,11 @@ def normalized(command: str, quoting: bool = True) -> str | None:
                 word_start = False
             index += 2
             continue
-        if quote:
+        if char == "`" and quote != "'":
+            out.append(")" if backtick else "$(")
+            backtick = not backtick
+            word_start = True
+        elif quote:
             if char == quote:
                 quote = ""
             out.append(char)
@@ -140,7 +160,7 @@ def normalized(command: str, quoting: bool = True) -> str | None:
             end = command.find("\n", index)
             index = len(command) if end < 0 else end
             continue
-        elif char in "\n`":
+        elif char == "\n":
             out.append(" ; ")
             word_start = True
         else:
@@ -184,6 +204,27 @@ def tokens_of(command: str) -> list[str]:
     if tokens is None:
         tokens = lexed(normalized(command, quoting=False) or "", False) or []
     return [part for token in tokens for part in operators_of(token)]
+
+
+def strip_redirections(words: list[str]) -> list[str]:
+    """The words without redirections, their targets and descriptors.
+
+    A substitution in a target still runs; simple_commands() reads it
+    before this. A heredoc's body is not a target: it is read as commands.
+    """
+    kept: list[str] = []
+    index = 0
+    while index < len(words):
+        word = words[index]
+        following = words[index + 1] if index + 1 < len(words) else ""
+        if word in REDIRECTIONS:
+            index += 2
+        elif DESCRIPTOR.match(word) and following in REDIRECTIONS:
+            index += 1
+        else:
+            kept.append(word)
+            index += 1
+    return kept
 
 
 def strip_prefixes(words: list[str]) -> list[str]:
@@ -243,7 +284,7 @@ def simple_commands(segment: list[str], depth: int) -> list[list[str]]:
     for word in segment:
         if match := SUBSTITUTION.search(word):
             found.extend(commands_of(word[match.end() :], depth + 1))
-    words = strip_prefixes(segment)
+    words = strip_prefixes(strip_redirections(segment))
     if not words:
         return found
     found.append(words)

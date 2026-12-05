@@ -120,7 +120,29 @@ def denial(output: str) -> str:
         # A substitution runs inside double quotes too.
         ('echo "$(git push origin main)"', "main"),
         ('echo "`git push origin main`"', "main"),
+        # A substitution's output is an argument the guard cannot read,
+        # with backticks as with $( ).
+        ("git push origin `printf main`", "an unexpanded destination ($)"),
+        ("git push origin $(printf main)", "an unexpanded destination ($)"),
+        (
+            'git push origin "`printf main`"',
+            "an unexpanded destination ($(printf main))",
+        ),
+        ("git push `printf origin` main", "whatever $ expands to"),
         ("if true; then git push origin main; fi", "main"),
+        # Redirections, before, between and after the words, and a
+        # substitution in their target.
+        ("2>/dev/null git push origin main", "main"),
+        (">log git push origin main", "main"),
+        ("{fd}>log git push origin main", "main"),
+        ("git push origin main 2>&1", "main"),
+        ("git push origin main >log 2>&1", "main"),
+        ("git push origin main &>>log", "main"),
+        ("git push 2>/dev/null origin main", "main"),
+        ("git push origin main <<< x", "main"),
+        ("echo hi > $(git push origin main)", "main"),
+        ('echo hi > "$(git push origin main)"', "main"),
+        ("echo hi 2> `git push origin main`", "main"),
         ("for b in x; do git push origin main; done", "main"),
         # Wrappers.
         ('sh -c "git push origin main"', "main"),
@@ -169,7 +191,19 @@ def test_head_is_the_current_branch(monkeypatch, command):
 
 
 @pytest.mark.parametrize(
-    "command", ["git push", "git push origin", "git push -u", "git push -f"]
+    "command",
+    [
+        "git push",
+        "git push origin",
+        "git push -u",
+        "git push -f",
+        # A redirection is no refspec.
+        "git push >/dev/null",
+        "git push origin >/dev/null",
+        "git push origin 2>&1",
+        "git push origin &>log",
+        "2>/dev/null git push origin",
+    ],
 )
 def test_a_push_without_refspec_is_judged_by_the_current_branch(
     monkeypatch, command
@@ -201,6 +235,10 @@ def test_a_detached_head_or_unknown_branch_is_not_protected(monkeypatch):
         "git push origin dev:sprint/x",
         "git push origin origin/main:refs/heads/sprint/x",
         "git push origin 'refs/heads/feat/*:refs/heads/feat/*'",
+        # A redirection's target is no refspec.
+        "git push origin feat/x >main",
+        "git push origin feat/x 2>&1 >/dev/null",
+        "2>main git push origin feat/x",
         # Tags are not branches.
         "git push origin refs/tags/main",
         "git push origin v1.2.3",
@@ -270,6 +308,32 @@ def test_an_unbalanced_quote_is_read_as_a_plain_character(monkeypatch):
     assert "write to main," in denial(
         decide(monkeypatch, bash('git push "origin main'))
     )
+
+
+def test_backticks_read_as_a_substitution():
+    assert shell_words.normalized("a `b c` d") == "a $(b c) d"
+    assert shell_words.normalized('a "`b`"') == 'a "$(b)"'
+    # Inside single quotes a backtick is a plain character.
+    assert shell_words.normalized("a '`b`'") == "a '`b`'"
+    assert shell_words.normalized("a \\`b\\`") == "a \\`b\\`"
+
+
+@pytest.mark.parametrize(
+    ("words", "kept"),
+    [
+        (["2", ">", "/dev/null", "git", "push"], ["git", "push"]),
+        (["git", "push", "origin", ">&", "2"], ["git", "push", "origin"]),
+        (["git", "push", "2", ">&", "1", "x"], ["git", "push", "x"]),
+        (["{fd}", ">", "log", "git"], ["git"]),
+        (["cat", "<<", "EOF"], ["cat"]),
+        # A number that does not stand before a redirection stays.
+        (["git", "push", "origin", "2"], ["git", "push", "origin", "2"]),
+        # A redirection with no target drops only itself.
+        (["git", "push", ">"], ["git", "push"]),
+    ],
+)
+def test_redirections_are_stripped(words, kept):
+    assert shell_words.strip_redirections(words) == kept
 
 
 def wrapped(times: int) -> str:
