@@ -124,8 +124,10 @@ AGENTS.md              this file; AGENTS.pt-BR.md is the same for people
 .claude/skills         a link to ../.agents/skills
 .github/               workflows/, rulesets/ (as applied), issue forms, PR template,
                        CODEOWNERS, dependabot.yml, release.yml
-docs/                  repository-settings, agent-harness (each with .pt-BR.md)
+dev/                   compose.yaml and seed.py: the development cluster
+docs/                  repository-settings, agent-harness, dev-cluster (each with .pt-BR.md)
 tests/harness/         the hook's tests and the repository's structure checks
+tests/dev/             the development cluster's checks
 ```
 
 ## Regras

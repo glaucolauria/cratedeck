@@ -1,0 +1,61 @@
+# A two-node CrateDB cluster for developing and testing cratedeck, with
+# little memory per node. Start it with `make cluster` (docs/dev-cluster.md).
+#
+# - The image is pinned by version and digest; Dependabot moves both, with
+#   the 7-day cooldown (.github/dependabot.yml).
+# - Every port is bound to 127.0.0.1: the cluster trusts every connection
+#   as the superuser, so it must never be reachable from the network.
+# - Heap is half of each container's memory limit, as CrateDB recommends.
+#
+# tests/dev/test_dev_cluster.py holds these three.
+
+x-crate: &crate
+  image: crate:6.5.1@sha256:97a256cf4d5963442fae861249c4c4fb97d759ae2500272dbefe17859088651c
+  environment:
+    CRATE_HEAP_SIZE: 512m
+  deploy:
+    resources:
+      limits:
+        memory: 1g
+  restart: unless-stopped
+
+services:
+  crate01:
+    <<: *crate
+    hostname: crate01
+    command:
+      - crate
+      - -Ccluster.name=cratedeck-dev
+      - -Cnode.name=crate01
+      - -Cnetwork.host=_site_
+      - -Cdiscovery.seed_hosts=crate02
+      - -Ccluster.initial_master_nodes=crate01,crate02
+      - -Cgateway.expected_data_nodes=2
+      - -Cgateway.recover_after_data_nodes=2
+    ports:
+      - "127.0.0.1:4200:4200"  # HTTP: Admin UI and the /_sql endpoint
+      - "127.0.0.1:5432:5432"  # PostgreSQL wire protocol
+    volumes:
+      - crate01:/data
+
+  crate02:
+    <<: *crate
+    hostname: crate02
+    command:
+      - crate
+      - -Ccluster.name=cratedeck-dev
+      - -Cnode.name=crate02
+      - -Cnetwork.host=_site_
+      - -Cdiscovery.seed_hosts=crate01
+      - -Ccluster.initial_master_nodes=crate01,crate02
+      - -Cgateway.expected_data_nodes=2
+      - -Cgateway.recover_after_data_nodes=2
+    ports:
+      - "127.0.0.1:4201:4200"
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - crate02:/data
+
+volumes:
+  crate01:
+  crate02:

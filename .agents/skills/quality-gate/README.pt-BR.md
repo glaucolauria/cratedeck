@@ -14,8 +14,8 @@ eles discordarem, eles vencem, e este arquivo é corrigido.
 
 | Target | Roda | Observações |
 | --- | --- | --- |
-| `test` | pytest sobre `tests/` | os testes da trava de push e as verificações de estrutura do repositório (`tests/harness`) |
-| `security` | semgrep, `--error` | `p/python`, `p/secrets`, `p/security-audit`, `p/cwe-top-25`, `p/owasp-top-ten`, `p/ci` sobre `.github .claude .agents tests` |
+| `test` | pytest sobre `tests/` | os testes da trava de push e as verificações de estrutura do repositório (`tests/harness`); o compose e o seed do cluster de desenvolvimento (`tests/dev`) |
+| `security` | semgrep, `--error` | `p/python`, `p/secrets`, `p/security-audit`, `p/cwe-top-25`, `p/owasp-top-ten`, `p/ci` sobre `.github .claude .agents dev tests` |
 | `workflows` | zizmor | os workflows e o `dependabot.yml`; auditorias online quando `GH_TOKEN` está definido |
 | `check` | tudo o que está acima | o terminal de um desenvolvedor; pode reescrever arquivos quando existirem formatadores |
 | `ci` | o mesmo, só verificando | o que o `check.yml` roda |
