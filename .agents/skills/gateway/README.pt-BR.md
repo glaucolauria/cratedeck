@@ -37,23 +37,36 @@ o cliente oficial `crate`; dependências em `gateway/uv.lock`.
 ## Perguntando ao CrateDB
 
 Toda pergunta é uma função no `cratedb.py`: recebe a URL do cluster e um
-`connect` que os testes podem substituir, abre uma conexão, fecha no
-`finally`, e devolve uma dataclass congelada, nunca as linhas do cliente.
+`connect` que os testes podem substituir (por padrão `open_connection`),
+abre uma conexão, fecha no `finally`, mapeia os erros do cliente, e
+devolve uma dataclass congelada, nunca as linhas do cliente. O
+`cluster_info` é o modelo; uma pergunta nova o segue:
 
 ```python
-def tables(url: str, schema: str, connect: Callable[..., Any] = crate_connect) -> tuple[Table, ...]:
-    connection = connect(url, timeout=DEFAULT_TIMEOUT)
+def tables(url: str, schema: str, connect: Callable[..., Any] = open_connection) -> tuple[Table, ...]:
     try:
-        cursor = connection.cursor()
-        cursor.execute(
-            "SELECT table_name, number_of_shards FROM information_schema.tables "
-            "WHERE table_schema = ? ORDER BY table_name",
-            (schema,),
-        )
-        return tuple(Table(name, shards) for name, shards in cursor.fetchall())
-    finally:
-        connection.close()
+        connection = connect(url, timeout=DEFAULT_TIMEOUT)
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT table_name, number_of_shards FROM information_schema.tables "
+                "WHERE table_schema = ? ORDER BY table_name LIMIT 1000",
+                (schema,),
+            )
+            rows = cursor.fetchall()
+        finally:
+            connection.close()
+    except exceptions.ConnectionError as error:
+        raise Unreachable(str(error)) from error
+    except exceptions.Error as error:
+        if isinstance(error.__cause__, RedirectRefused):
+            raise Unreachable(str(error.__cause__)) from error
+        raise Refused(getattr(error, "message", None) or NO_MESSAGE) from error
+    return tuple(Table(name, shards) for name, shards in rows)
 ```
+
+Quando chegar a segunda pergunta, leve o mapeamento para um helper em vez
+de copiá-lo.
 
 - **Valores vão por parâmetro**, com `?` e uma tupla. Nunca formate um
   valor dentro do comando, nem um que pareça seguro.
@@ -65,8 +78,15 @@ def tables(url: str, schema: str, connect: Callable[..., Any] = crate_connect) -
   dentro do nome, um ponto dentro do nome), na primeira vez que for
   preciso.
 - **Erros:** `crate.client.exceptions.ConnectionError` vira `Unreachable`;
-  qualquer outro `crate.client.exceptions.Error` vira `Refused`, levando a
-  mensagem do CrateDB. Não capture nada mais amplo.
+  qualquer outro `crate.client.exceptions.Error` vira `Refused`, levando só
+  a `message` do CrateDB: o `str()` do erro carrega o trace do servidor, e
+  nunca é enviado. Não capture nada mais amplo.
+- **Sem redirecionamentos.** O cliente segue um 3xx para o host que o
+  `Location` nomear, credenciais junto. O `open_connection` usa o
+  `ConfiguredHostOnly`, que o recusa; um redirecionamento recusado é
+  `Unreachable`. Nunca conecte direto com `crate_connect(url)`.
+- **Uma resposta vazia** (nenhuma linha onde se espera uma) é um `Refused`
+  com uma frase, não um `IndexError`.
 - **Limitado:** uma pergunta que pode devolver muitas linhas tem `LIMIT` ou
   agrega no SQL; o gateway não pagina uma tabela em Python.
 - Quais tabelas do sistema ler, e as peculiaridades delas: a skill
@@ -87,8 +107,11 @@ def tables(url: str, schema: str, connect: Callable[..., Any] = crate_connect) -
 | nenhum nó respondeu | 502 | `unreachable`; o motivo vai para o log, não para a resposta (ele cita o endereço) |
 | o CrateDB respondeu com erro | 502 | `refused`; a mensagem é a do CrateDB |
 | caminho `/api/` desconhecido | 404 | `not_found` |
+| qualquer coisa inesperada | 500 | `internal`; o traceback vai para o log |
 
-- Toda resposta recebe os `SECURITY_HEADERS`; as de `/api/` recebem também
+- Toda resposta recebe os `SECURITY_HEADERS`, um 500 inclusive (o
+  middleware o responde, já que o 500 do próprio Starlette passa por fora
+  dele); as de `/api/` recebem também
   `Cache-Control: no-store`. A CSP só permite esta origem: nenhuma mudança
   que precise de outra origem, de script inline ou de style inline.
 - O `/docs`, o `/redoc` e o `/openapi.json` do FastAPI ficam desligados:

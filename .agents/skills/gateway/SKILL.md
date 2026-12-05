@@ -37,23 +37,36 @@ serves the frontend's build and a small JSON API under `/api`. Python
 ## Asking CrateDB
 
 Every question is a function in `cratedb.py`: it takes the cluster's URL
-and a `connect` it can be given in tests, opens a connection, closes it in
-`finally`, and returns a frozen dataclass, never the client's rows.
+and a `connect` it can be given in tests (by default `open_connection`),
+opens a connection, closes it in `finally`, maps the client's errors, and
+returns a frozen dataclass, never the client's rows. `cluster_info` is the
+model; a new question follows it:
 
 ```python
-def tables(url: str, schema: str, connect: Callable[..., Any] = crate_connect) -> tuple[Table, ...]:
-    connection = connect(url, timeout=DEFAULT_TIMEOUT)
+def tables(url: str, schema: str, connect: Callable[..., Any] = open_connection) -> tuple[Table, ...]:
     try:
-        cursor = connection.cursor()
-        cursor.execute(
-            "SELECT table_name, number_of_shards FROM information_schema.tables "
-            "WHERE table_schema = ? ORDER BY table_name",
-            (schema,),
-        )
-        return tuple(Table(name, shards) for name, shards in cursor.fetchall())
-    finally:
-        connection.close()
+        connection = connect(url, timeout=DEFAULT_TIMEOUT)
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT table_name, number_of_shards FROM information_schema.tables "
+                "WHERE table_schema = ? ORDER BY table_name LIMIT 1000",
+                (schema,),
+            )
+            rows = cursor.fetchall()
+        finally:
+            connection.close()
+    except exceptions.ConnectionError as error:
+        raise Unreachable(str(error)) from error
+    except exceptions.Error as error:
+        if isinstance(error.__cause__, RedirectRefused):
+            raise Unreachable(str(error.__cause__)) from error
+        raise Refused(getattr(error, "message", None) or NO_MESSAGE) from error
+    return tuple(Table(name, shards) for name, shards in rows)
 ```
+
+When a second question lands, move the mapping into one helper instead of
+copying it.
 
 - **Values are bound** with `?` and a parameter tuple. Never format a
   value into the statement, even one that looks safe.
@@ -65,7 +78,14 @@ def tables(url: str, schema: str, connect: Callable[..., Any] = crate_connect) -
   time it is needed.
 - **Errors:** `crate.client.exceptions.ConnectionError` becomes
   `Unreachable`; any other `crate.client.exceptions.Error` becomes
-  `Refused`, carrying CrateDB's message. Catch nothing broader.
+  `Refused`, carrying CrateDB's `message` only: `str()` of the error holds
+  the server's trace, and is never sent. Catch nothing broader.
+- **No redirects.** The client follows a 3xx to whatever host `Location`
+  names, credentials included. `open_connection` uses
+  `ConfiguredHostOnly`, which refuses it; a refused redirect is
+  `Unreachable`. Never connect through `crate_connect(url)` directly.
+- **An empty answer** (no row where one is expected) is a `Refused` with
+  a sentence, not an `IndexError`.
 - **Bounded:** a question that can return many rows has a `LIMIT` or
   aggregates in SQL; the gateway does not page through a table in Python.
 - Which system tables to read, and their quirks: the `cratedb` skill.
@@ -84,8 +104,10 @@ def tables(url: str, schema: str, connect: Callable[..., Any] = crate_connect) -
 | no node answered | 502 | `unreachable`; the reason goes to the log, not the response (it names the address) |
 | CrateDB answered with an error | 502 | `refused`; the message is CrateDB's |
 | unknown `/api/` path | 404 | `not_found` |
+| anything unexpected | 500 | `internal`; the traceback goes to the log |
 
-- Every response gets `SECURITY_HEADERS`; `/api/` responses also get
+- Every response gets `SECURITY_HEADERS`, a 500 included (the middleware
+  answers it, since Starlette's own 500 bypasses it); `/api/` responses also get
   `Cache-Control: no-store`. The CSP allows this origin only: no change
   that needs another origin, an inline script or an inline style.
 - FastAPI's `/docs`, `/redoc` and `/openapi.json` stay off: they load
