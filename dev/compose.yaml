@@ -10,7 +10,7 @@
 # tests/dev/test_dev_cluster.py holds these three.
 
 x-crate: &crate
-  image: crate:6.5.1@sha256:97a256cf4d5963442fae861249c4c4fb97d759ae2500272dbefe17859088651c
+  image: crate:6.5.2@sha256:9503ed5b7d09c585ddbf01b3b44622e31e5fe84c32b76561c65c29715b339401
   environment:
     CRATE_HEAP_SIZE: 512m
   deploy:
